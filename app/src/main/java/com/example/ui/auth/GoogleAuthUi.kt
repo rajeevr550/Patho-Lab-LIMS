@@ -64,10 +64,21 @@ fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     awaitClose { removeAuthStateListener(listener) }
 }
 
+@Suppress("DiscouragedApi")
+private fun resolveWebClientId(context: Context): String? {
+    val resId = context.resources.getIdentifier(
+        "default_web_client_id",
+        "string",
+        context.packageName
+    )
+    if (resId == 0) return null
+    return context.getString(resId).takeIf { it.isNotBlank() }
+}
+
 suspend fun attemptAutoSignIn(context: Context): Result<FirebaseUser?> {
     val activity = context.findActivity() ?: return Result.success(null)
+    val webClientId = resolveWebClientId(context) ?: return Result.success(null)
     val credentialManager = CredentialManager.create(activity)
-    val webClientId = context.getString(R.string.default_web_client_id)
 
     return try {
         val googleIdOption = GetGoogleIdOption.Builder()
@@ -104,8 +115,13 @@ suspend fun attemptAutoSignIn(context: Context): Result<FirebaseUser?> {
 suspend fun signInWithGoogleInteractive(context: Context): Result<FirebaseUser> {
     val activity = context.findActivity()
         ?: return Result.failure(IllegalStateException("Unable to open Google Sign-In dialog from current context."))
+    val webClientId = resolveWebClientId(context)
+        ?: return Result.failure(
+            IllegalStateException(
+                "Missing google-services.json in this build. Use AI Studio 'Generate APK' or add GOOGLE_SERVICES_JSON to GitHub Secrets."
+            )
+        )
     val credentialManager = CredentialManager.create(activity)
-    val webClientId = context.getString(R.string.default_web_client_id)
 
     return try {
         val signInWithGoogleOption = GetSignInWithGoogleOption.Builder(webClientId).build()
