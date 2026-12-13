@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">PathoLab LIMS</string>
+    <string name="nav_dashboard">Overview</string>
+    <string name="nav_register">Register</string>
+    <string name="nav_samples">Samples</string>
+    <string name="nav_doctors">Doctors</string>
+    <string name="nav_lab_ops">Lab Ops</string>
+    <string name="default_lab_name">Diagnostic &amp; Pathology Center</string>
+    <string name="default_lab_address">124 Medical Plaza, Civil Lines, New Delhi - 110054</string>
+    <string name="default_lab_phone">+91 98110 45210</string>
+    <string name="default_lab_reg">REG/PATH/2026/DL-4829</string>
+    <string name="default_collection_center">Main Center</string>
+</resources>

@@ -1,0 +1,275 @@
+{
+  "entities": {
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "Maps an authenticated Google user to their active cloud Lab Workspace and display info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "activeLabId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "activeLabId", "email", "displayName", "createdAt", "updatedAt"]
+    },
+    "LabWorkspace": {
+      "title": "LabWorkspace",
+      "description": "Shared pathology lab workspace with editable branding, signatories, and staff memberUids.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "labName": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "registrationNo": { "type": "string" },
+        "defaultCollectionCenter": { "type": "string" },
+        "pathologistName": { "type": "string" },
+        "pathologistDegree": { "type": "string" },
+        "technicianName": { "type": "string" },
+        "lastAcceptedInviteId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "memberUids", "labName", "address", "phone", "registrationNo", "defaultCollectionCenter", "pathologistName", "pathologistDegree", "technicianName", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Role assignment for a staff member in a lab workspace.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "labId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "RECEPTION", "PHLEBOTOMIST", "PATHOLOGIST"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "labId", "memberUids", "email", "displayName", "role", "active", "createdAt", "updatedAt"]
+    },
+    "LabInvite": {
+      "title": "LabInvite",
+      "description": "Email-targeted staff role invitation to join a LabWorkspace.",
+      "type": "object",
+      "properties": {
+        "labId": { "type": "string" },
+        "labName": { "type": "string" },
+        "inviteEmail": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "RECEPTION", "PHLEBOTOMIST", "PATHOLOGIST"] },
+        "invitedByUid": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REVOKED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["labId", "labName", "inviteEmail", "role", "invitedByUid", "status", "createdAt", "updatedAt"]
+    },
+    "DoctorDoc": {
+      "title": "DoctorDoc",
+      "description": "Referring doctor record scoped to a lab workspace.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "degree": { "type": "string" },
+        "clinicOrHospital": { "type": "string" },
+        "phone": { "type": "string" },
+        "commissionType": { "type": "string", "enum": ["PERCENT", "FIXED"] },
+        "commissionValue": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "name", "degree", "clinicOrHospital", "phone", "commissionType", "commissionValue", "createdAt", "updatedAt"]
+    },
+    "DoctorSettlementDoc": {
+      "title": "DoctorSettlementDoc",
+      "description": "Commission payout settlement entry for a referring doctor.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "doctorId": { "type": "string" },
+        "amount": { "type": "number" },
+        "settledAtMillis": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "doctorId", "amount", "settledAtMillis", "note", "createdAt", "updatedAt"]
+    },
+    "TestDefinitionDoc": {
+      "title": "TestDefinitionDoc",
+      "description": "Lab test or health package definition in Test Master.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "tubeType": { "type": "string" },
+        "price": { "type": "number" },
+        "packageBundle": { "type": "boolean" },
+        "includedTestIds": { "type": "array" },
+        "parametersJson": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "code", "name", "category", "tubeType", "price", "packageBundle", "includedTestIds", "parametersJson", "createdAt", "updatedAt"]
+    },
+    "PatientDoc": {
+      "title": "PatientDoc",
+      "description": "Patient demographic profile indexed by mobile number.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "mobile": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE", "OTHER"] },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "mobile", "name", "age", "gender", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "LabOrderDoc": {
+      "title": "LabOrderDoc",
+      "description": "Patient lab registration, billing, and sample status order.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "sampleId": { "type": "string" },
+        "patientId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "patientAge": { "type": "integer" },
+        "patientGender": { "type": "string" },
+        "patientMobile": { "type": "string" },
+        "doctorId": { "type": "string" },
+        "doctorName": { "type": "string" },
+        "collectionCenter": { "type": "string" },
+        "collectionType": { "type": "string" },
+        "status": { "type": "string" },
+        "statusTimestampsJson": { "type": "string" },
+        "selectedTestsJson": { "type": "string" },
+        "subtotal": { "type": "number" },
+        "discountType": { "type": "string" },
+        "discountValue": { "type": "number" },
+        "netPayable": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceDue": { "type": "number" },
+        "paymentMode": { "type": "string" },
+        "createdAtMillis": { "type": "integer" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "sampleId", "patientId", "patientName", "patientAge", "patientGender", "patientMobile", "doctorName", "collectionCenter", "collectionType", "status", "statusTimestampsJson", "selectedTestsJson", "subtotal", "discountType", "discountValue", "netPayable", "amountPaid", "balanceDue", "paymentMode", "createdAtMillis", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "TestResultDoc": {
+      "title": "TestResultDoc",
+      "description": "Test parameter results and clinical notes for an order test.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "orderId": { "type": "string" },
+        "testId": { "type": "string" },
+        "testCode": { "type": "string" },
+        "testName": { "type": "string" },
+        "parameterValuesJson": { "type": "string" },
+        "overriddenParams": { "type": "array" },
+        "notes": { "type": "string" },
+        "updatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "orderId", "testId", "testCode", "testName", "parameterValuesJson", "overriddenParams", "notes", "updatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "InventoryDoc": {
+      "title": "InventoryDoc",
+      "description": "Lab reagent and consumable stock item.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "currentStock": { "type": "integer" },
+        "minThreshold": { "type": "integer" },
+        "lastUpdatedMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "name", "category", "unit", "currentStock", "minThreshold", "lastUpdatedMillis", "createdAt", "updatedAt"]
+    },
+    "ExpenseDoc": {
+      "title": "ExpenseDoc",
+      "description": "Daily lab expense record for Cashbook.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "title", "category", "amount", "paymentMode", "timestampMillis", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/user_memberships/{userId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "Per-user active lab workspace pointer"
+    },
+    "/lab_invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/LabInvite" },
+      "description": "Email-targeted staff invitations to join a lab workspace"
+    },
+    "/labs/{labId}": {
+      "schema": { "$ref": "#/entities/LabWorkspace" },
+      "description": "Shared Lab Workspace settings and memberUids"
+    },
+    "/labs/{labId}/staff/{staffUid}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff roles inside a lab workspace"
+    },
+    "/labs/{labId}/doctors/{doctorId}": {
+      "schema": { "$ref": "#/entities/DoctorDoc" },
+      "description": "Referring doctors in a lab workspace"
+    },
+    "/labs/{labId}/settlements/{settlementId}": {
+      "schema": { "$ref": "#/entities/DoctorSettlementDoc" },
+      "description": "Doctor commission settlements"
+    },
+    "/labs/{labId}/tests/{testId}": {
+      "schema": { "$ref": "#/entities/TestDefinitionDoc" },
+      "description": "Test Master catalog in a lab workspace"
+    },
+    "/labs/{labId}/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientDoc" },
+      "description": "Registered patients in a lab workspace"
+    },
+    "/labs/{labId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/LabOrderDoc" },
+      "description": "Patient orders, billing, and sample queue status"
+    },
+    "/labs/{labId}/results/{resultId}": {
+      "schema": { "$ref": "#/entities/TestResultDoc" },
+      "description": "Entered test results for orders"
+    },
+    "/labs/{labId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryDoc" },
+      "description": "Reagent and consumable stock items"
+    },
+    "/labs/{labId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/ExpenseDoc" },
+      "description": "Daily lab expenses"
+    }
+  }
+}

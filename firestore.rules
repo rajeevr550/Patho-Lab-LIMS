@@ -1,0 +1,464 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTimestampsOnUpdate(data) {
+      return data.createdAt == existing().createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isLabMember(labId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/labs/$(labId)/staff/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/labs/$(labId)/staff/$(request.auth.uid)).data.active == true;
+    }
+
+    function getStaffRole(labId) {
+      return get(/databases/$(database)/documents/labs/$(labId)/staff/$(request.auth.uid)).data.role;
+    }
+
+    function isLabAdmin(labId) {
+      return isSignedIn() && (
+        get(/databases/$(database)/documents/labs/$(labId)).data.ownerUid == request.auth.uid ||
+        (isLabMember(labId) && getStaffRole(labId) == 'ADMIN')
+      );
+    }
+
+    function isValidRole(role) {
+      return role in ['ADMIN', 'RECEPTION', 'PHLEBOTOMIST', 'PATHOLOGIST'];
+    }
+
+    // --- VALIDATION HELPERS ---
+
+    function isValidUserMembership(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.activeLabId is string && data.activeLabId.size() >= 1 && data.activeLabId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120;
+    }
+
+    function isValidLabWorkspace(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 && data.memberUids[0] is string &&
+             data.labName is string && data.labName.size() >= 1 && data.labName.size() <= 150 &&
+             data.address is string && data.address.size() <= 300 &&
+             data.phone is string && data.phone.size() <= 40 &&
+             data.registrationNo is string && data.registrationNo.size() <= 80 &&
+             data.defaultCollectionCenter is string && data.defaultCollectionCenter.size() <= 100 &&
+             (!('branches' in data) || isBoundedStringList(data.branches, 30)) &&
+             data.pathologistName is string && data.pathologistName.size() <= 120 &&
+             data.pathologistDegree is string && data.pathologistDegree.size() <= 160 &&
+             data.technicianName is string && data.technicianName.size() <= 120 &&
+             (!('lastAcceptedInviteId' in data) || data.lastAcceptedInviteId == null || (data.lastAcceptedInviteId is string && data.lastAcceptedInviteId.size() <= 128));
+    }
+
+    function isValidStaffMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.labId is string && data.labId.size() >= 1 && data.labId.size() <= 128 &&
+             isBoundedStringList(data.memberUids, 50) &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             isValidRole(data.role) &&
+             data.active is bool;
+    }
+
+    function isValidLabInvite(data) {
+      return data.labId is string && data.labId.size() >= 1 && data.labId.size() <= 128 &&
+             data.labName is string && data.labName.size() >= 1 && data.labName.size() <= 150 &&
+             data.inviteEmail is string && data.inviteEmail.size() >= 3 && data.inviteEmail.size() <= 200 &&
+             isValidRole(data.role) &&
+             data.invitedByUid is string && data.invitedByUid.size() >= 1 && data.invitedByUid.size() <= 128 &&
+             data.status in ['PENDING', 'ACCEPTED', 'REVOKED'];
+    }
+
+    function isValidDoctor(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.degree is string && data.degree.size() <= 120 &&
+             data.clinicOrHospital is string && data.clinicOrHospital.size() <= 160 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.commissionType in ['PERCENT', 'FIXED'] &&
+             data.commissionValue is number && data.commissionValue >= 0 && data.commissionValue <= 100000;
+    }
+
+    function isValidSettlement(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.doctorId is string && data.doctorId.size() >= 1 && data.doctorId.size() <= 128 &&
+             data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+             data.settledAtMillis is int &&
+             data.note is string && data.note.size() <= 200;
+    }
+
+    function isValidTestDefinition(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.tubeType in ['EDTA', 'SERUM', 'FLUORIDE', 'URINE', 'OTHER'] &&
+             data.price is number && data.price >= 0 && data.price <= 500000 &&
+             data.packageBundle is bool &&
+             isBoundedStringList(data.includedTestIds, 30) &&
+             data.parametersJson is string && data.parametersJson.size() <= 50000;
+    }
+
+    function isValidPatient(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.mobile is string && data.mobile.size() >= 10 && data.mobile.size() <= 20 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.age is int && data.age >= 0 && data.age <= 130 &&
+             data.gender in ['MALE', 'FEMALE', 'OTHER'] &&
+             data.updatedAtMillis is int;
+    }
+
+    function isValidLabOrder(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.sampleId is string && data.sampleId.size() >= 3 && data.sampleId.size() <= 60 &&
+             data.patientId is string && data.patientId.size() >= 1 && data.patientId.size() <= 128 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 120 &&
+             data.patientAge is int && data.patientAge >= 0 && data.patientAge <= 130 &&
+             data.patientGender in ['MALE', 'FEMALE', 'OTHER'] &&
+             data.patientMobile is string && data.patientMobile.size() >= 10 && data.patientMobile.size() <= 20 &&
+             (!('doctorId' in data) || data.doctorId == null || (data.doctorId is string && data.doctorId.size() <= 128)) &&
+             data.doctorName is string && data.doctorName.size() <= 120 &&
+             data.collectionCenter is string && data.collectionCenter.size() <= 100 &&
+             data.collectionType in ['WALK_IN', 'HOME_COLLECTION'] &&
+             data.status in ['REGISTERED', 'SAMPLE_COLLECTED', 'IN_PROCESS', 'REPORT_READY', 'DELIVERED'] &&
+             data.statusTimestampsJson is string && data.statusTimestampsJson.size() <= 5000 &&
+             data.selectedTestsJson is string && data.selectedTestsJson.size() <= 20000 &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             data.discountType in ['AMOUNT', 'PERCENT'] &&
+             data.discountValue is number && data.discountValue >= 0 &&
+             data.netPayable is number && data.netPayable >= 0 &&
+             data.amountPaid is number && data.amountPaid >= 0 &&
+             data.balanceDue is number && data.balanceDue >= 0 &&
+             data.paymentMode in ['CASH', 'UPI', 'CARD'] &&
+             data.createdAtMillis is int &&
+             data.updatedAtMillis is int;
+    }
+
+    function isValidTestResult(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.orderId is string && data.orderId.size() >= 1 && data.orderId.size() <= 128 &&
+             data.testId is string && data.testId.size() >= 1 && data.testId.size() <= 128 &&
+             data.testCode is string && data.testCode.size() >= 1 && data.testCode.size() <= 40 &&
+             data.testName is string && data.testName.size() >= 1 && data.testName.size() <= 150 &&
+             data.parameterValuesJson is string && data.parameterValuesJson.size() <= 30000 &&
+             isBoundedStringList(data.overriddenParams, 60) &&
+             data.notes is string && data.notes.size() <= 2000 &&
+             data.updatedAtMillis is int;
+    }
+
+    function isValidInventory(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.unit is string && data.unit.size() <= 40 &&
+             data.currentStock is int && data.currentStock >= 0 && data.currentStock <= 1000000 &&
+             data.minThreshold is int && data.minThreshold >= 0 && data.minThreshold <= 1000000 &&
+             data.lastUpdatedMillis is int;
+    }
+
+    function isValidExpense(data) {
+      return isBoundedStringList(data.memberUids, 50) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.amount is number && data.amount > 0 && data.amount <= 10000000 &&
+             data.paymentMode in ['CASH', 'UPI', 'CARD'] &&
+             data.timestampMillis is int &&
+             data.notes is string && data.notes.size() <= 500;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /user_memberships/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       isValidUserMembership(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'activeLabId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'activeLabId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+                       isValidUserMembership(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       isValidTimestampsOnUpdate(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['activeLabId', 'displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /lab_invites/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) && (
+        existing().invitedByUid == request.auth.uid ||
+        (request.auth.token.email_verified == true && existing().inviteEmail == request.auth.token.email)
+      );
+      allow list: if isSignedIn() && (
+        existing().invitedByUid == request.auth.uid ||
+        (request.auth.token.email_verified == true && existing().inviteEmail == request.auth.token.email)
+      );
+      allow create: if isSignedIn() && isValidId(inviteId) &&
+                       isValidLabInvite(incoming()) &&
+                       incoming().invitedByUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['labId', 'labName', 'inviteEmail', 'role', 'invitedByUid', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['labId', 'labName', 'inviteEmail', 'role', 'invitedByUid', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming()) &&
+                       isLabAdmin(incoming().labId);
+      allow update: if isSignedIn() && isValidId(inviteId) &&
+                       isValidLabInvite(incoming()) &&
+                       incoming().labId == existing().labId &&
+                       incoming().inviteEmail == existing().inviteEmail &&
+                       incoming().invitedByUid == existing().invitedByUid &&
+                       isValidTimestampsOnUpdate(incoming()) && (
+                         (isLabAdmin(existing().labId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'role', 'updatedAt'])) ||
+                         (request.auth.token.email_verified == true &&
+                          existing().inviteEmail == request.auth.token.email &&
+                          existing().status == 'PENDING' &&
+                          incoming().status == 'ACCEPTED' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(inviteId) && isLabAdmin(existing().labId);
+    }
+
+    match /labs/{labId} {
+      allow get: if isSignedIn() && isValidId(labId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() && isValidId(labId) &&
+                       isValidLabWorkspace(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().keys().hasAll(['ownerUid', 'memberUids', 'labName', 'address', 'phone', 'registrationNo', 'defaultCollectionCenter', 'pathologistName', 'pathologistDegree', 'technicianName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'memberUids', 'labName', 'address', 'phone', 'registrationNo', 'defaultCollectionCenter', 'branches', 'pathologistName', 'pathologistDegree', 'technicianName', 'lastAcceptedInviteId', 'createdAt', 'updatedAt']) &&
+                       isValidTimestampsOnCreate(incoming());
+
+      allow update: if isSignedIn() && isValidId(labId) &&
+                       isValidLabWorkspace(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       isValidTimestampsOnUpdate(incoming()) && (
+                         // Action 1: Admin updates lab settings or staff member list
+                         (isLabAdmin(labId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['labName', 'address', 'phone', 'registrationNo', 'defaultCollectionCenter', 'branches', 'pathologistName', 'pathologistDegree', 'technicianName', 'memberUids', 'updatedAt'])) ||
+                         // Action 2: Invited user joins lab using a verified PENDING invite
+                         (request.auth.token.email_verified == true &&
+                          'lastAcceptedInviteId' in incoming() &&
+                          incoming().lastAcceptedInviteId is string &&
+                          isValidId(incoming().lastAcceptedInviteId) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'lastAcceptedInviteId', 'updatedAt']) &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          request.auth.uid in incoming().memberUids &&
+                          exists(/databases/$(database)/documents/lab_invites/$(incoming().lastAcceptedInviteId)) &&
+                          get(/databases/$(database)/documents/lab_invites/$(incoming().lastAcceptedInviteId)).data.labId == labId &&
+                          get(/databases/$(database)/documents/lab_invites/$(incoming().lastAcceptedInviteId)).data.inviteEmail == request.auth.token.email &&
+                          get(/databases/$(database)/documents/lab_invites/$(incoming().lastAcceptedInviteId)).data.status == 'PENDING')
+                       );
+
+      allow delete: if false;
+
+      // Staff subcollection
+      match /staff/{staffUid} {
+        allow get: if isSignedIn() && isValidId(staffUid) && (request.auth.uid == staffUid || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(staffUid) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().userId == staffUid &&
+                         incoming().labId == labId &&
+                         incoming().keys().hasAll(['userId', 'labId', 'memberUids', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'labId', 'memberUids', 'email', 'displayName', 'role', 'active', 'createdAt', 'updatedAt']) &&
+                         isValidTimestampsOnCreate(incoming()) && (
+                           // Owner self-registers as ADMIN when creating workspace
+                           (request.auth.uid == staffUid &&
+                            incoming().role == 'ADMIN' &&
+                            get(/databases/$(database)/documents/labs/$(labId)).data.ownerUid == request.auth.uid) ||
+                           // Invited member joins with the exact role from their invite
+                           (request.auth.uid == staffUid &&
+                            request.auth.token.email_verified == true &&
+                            incoming().email == request.auth.token.email &&
+                            request.auth.uid in get(/databases/$(database)/documents/labs/$(labId)).data.memberUids &&
+                            exists(/databases/$(database)/documents/lab_invites/$(get(/databases/$(database)/documents/labs/$(labId)).data.lastAcceptedInviteId)) &&
+                            get(/databases/$(database)/documents/lab_invites/$(get(/databases/$(database)/documents/labs/$(labId)).data.lastAcceptedInviteId)).data.role == incoming().role) ||
+                           // Admin adds staff record directly
+                           isLabAdmin(labId)
+                         );
+        allow update: if isSignedIn() && isValidId(staffUid) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().labId == existing().labId &&
+                         isValidTimestampsOnUpdate(incoming()) &&
+                         isLabAdmin(labId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['role', 'active', 'displayName', 'memberUids', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(staffUid) && isLabAdmin(labId) && staffUid != request.auth.uid;
+      }
+
+      // Doctors subcollection
+      match /doctors/{doctorId} {
+        allow get: if isSignedIn() && isValidId(doctorId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(doctorId) && isValidDoctor(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().keys().hasAll(['memberUids', 'name', 'degree', 'clinicOrHospital', 'phone', 'commissionType', 'commissionValue', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'name', 'degree', 'clinicOrHospital', 'phone', 'commissionType', 'commissionValue', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(doctorId) && isValidDoctor(incoming()) &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'name', 'degree', 'clinicOrHospital', 'phone', 'commissionType', 'commissionValue', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(doctorId) && isLabAdmin(labId);
+      }
+
+      // Doctor Settlements subcollection (Admin only)
+      match /settlements/{settlementId} {
+        allow get: if isSignedIn() && isValidId(settlementId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(settlementId) && isValidSettlement(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabAdmin(labId) &&
+                         incoming().keys().hasAll(['memberUids', 'doctorId', 'amount', 'settledAtMillis', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'doctorId', 'amount', 'settledAtMillis', 'note', 'createdAt', 'updatedAt']);
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(settlementId) && isLabAdmin(labId);
+      }
+
+      // Test Master subcollection
+      match /tests/{testId} {
+        allow get: if isSignedIn() && isValidId(testId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(testId) && isValidTestDefinition(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PATHOLOGIST'] &&
+                         incoming().keys().hasAll(['memberUids', 'code', 'name', 'category', 'tubeType', 'price', 'packageBundle', 'includedTestIds', 'parametersJson', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'code', 'name', 'category', 'tubeType', 'price', 'packageBundle', 'includedTestIds', 'parametersJson', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(testId) && isValidTestDefinition(incoming()) &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PATHOLOGIST'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'code', 'name', 'category', 'tubeType', 'price', 'packageBundle', 'includedTestIds', 'parametersJson', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(testId) && isLabAdmin(labId);
+      }
+
+      // Patients subcollection
+      match /patients/{patientId} {
+        allow get: if isSignedIn() && isValidId(patientId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(patientId) && isValidPatient(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().keys().hasAll(['memberUids', 'mobile', 'name', 'age', 'gender', 'updatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'mobile', 'name', 'age', 'gender', 'updatedAtMillis', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(patientId) && isValidPatient(incoming()) &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'mobile', 'name', 'age', 'gender', 'updatedAtMillis', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(patientId) && isLabAdmin(labId);
+      }
+
+      // Lab Orders subcollection (Role-tiered actions!)
+      match /orders/{orderId} {
+        allow get: if isSignedIn() && isValidId(orderId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(orderId) && isValidLabOrder(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().keys().hasAll(['memberUids', 'sampleId', 'patientId', 'patientName', 'patientAge', 'patientGender', 'patientMobile', 'doctorName', 'collectionCenter', 'collectionType', 'status', 'statusTimestampsJson', 'selectedTestsJson', 'subtotal', 'discountType', 'discountValue', 'netPayable', 'amountPaid', 'balanceDue', 'paymentMode', 'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'sampleId', 'patientId', 'patientName', 'patientAge', 'patientGender', 'patientMobile', 'doctorId', 'doctorName', 'collectionCenter', 'collectionType', 'status', 'statusTimestampsJson', 'selectedTestsJson', 'subtotal', 'discountType', 'discountValue', 'netPayable', 'amountPaid', 'balanceDue', 'paymentMode', 'createdAtMillis', 'updatedAtMillis', 'createdAt', 'updatedAt']);
+
+        allow update: if isSignedIn() && isValidId(orderId) && isValidLabOrder(incoming()) &&
+                         incoming().sampleId == existing().sampleId &&
+                         incoming().patientId == existing().patientId &&
+                         incoming().createdAtMillis == existing().createdAtMillis &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) && (
+                           isLabAdmin(labId) ||
+                           // Action: Reception collects payment or updates status to DELIVERED
+                           (getStaffRole(labId) == 'RECEPTION' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['amountPaid', 'balanceDue', 'paymentMode', 'status', 'statusTimestampsJson', 'updatedAtMillis', 'updatedAt'])) ||
+                           // Action: Phlebotomist updates sample status (REGISTERED -> SAMPLE_COLLECTED -> IN_PROCESS)
+                           (getStaffRole(labId) == 'PHLEBOTOMIST' &&
+                            incoming().status in ['SAMPLE_COLLECTED', 'IN_PROCESS'] &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusTimestampsJson', 'updatedAtMillis', 'updatedAt'])) ||
+                           // Action: Pathologist updates status (IN_PROCESS / REPORT_READY / DELIVERED)
+                           (getStaffRole(labId) == 'PATHOLOGIST' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'statusTimestampsJson', 'updatedAtMillis', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(orderId) && isLabAdmin(labId);
+      }
+
+      // Test Results subcollection (Pathologist + Admin only!)
+      match /results/{resultId} {
+        allow get: if isSignedIn() && isValidId(resultId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(resultId) && isValidTestResult(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PATHOLOGIST'] &&
+                         incoming().keys().hasAll(['memberUids', 'orderId', 'testId', 'testCode', 'testName', 'parameterValuesJson', 'overriddenParams', 'notes', 'updatedAtMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'orderId', 'testId', 'testCode', 'testName', 'parameterValuesJson', 'overriddenParams', 'notes', 'updatedAtMillis', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(resultId) && isValidTestResult(incoming()) &&
+                         incoming().orderId == existing().orderId &&
+                         incoming().testId == existing().testId &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PATHOLOGIST'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'parameterValuesJson', 'overriddenParams', 'notes', 'updatedAtMillis', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(resultId) && isLabAdmin(labId);
+      }
+
+      // Inventory subcollection
+      match /inventory/{itemId} {
+        allow get: if isSignedIn() && isValidId(itemId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(itemId) && isValidInventory(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PHLEBOTOMIST', 'PATHOLOGIST'] &&
+                         incoming().keys().hasAll(['memberUids', 'name', 'category', 'unit', 'currentStock', 'minThreshold', 'lastUpdatedMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'name', 'category', 'unit', 'currentStock', 'minThreshold', 'lastUpdatedMillis', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(itemId) && isValidInventory(incoming()) &&
+                         isValidTimestampsOnUpdate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'PHLEBOTOMIST', 'PATHOLOGIST'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'name', 'category', 'unit', 'currentStock', 'minThreshold', 'lastUpdatedMillis', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(itemId) && isLabAdmin(labId);
+      }
+
+      // Expenses subcollection (Admin & Reception)
+      match /expenses/{expenseId} {
+        allow get: if isSignedIn() && isValidId(expenseId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+        allow create: if isSignedIn() && isValidId(expenseId) && isValidExpense(incoming()) &&
+                         isValidTimestampsOnCreate(incoming()) && isLabMember(labId) &&
+                         getStaffRole(labId) in ['ADMIN', 'RECEPTION'] &&
+                         incoming().keys().hasAll(['memberUids', 'title', 'category', 'amount', 'paymentMode', 'timestampMillis', 'notes', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'title', 'category', 'amount', 'paymentMode', 'timestampMillis', 'notes', 'createdAt', 'updatedAt']);
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(expenseId) && isLabAdmin(labId);
+      }
+    }
+  }
+}
