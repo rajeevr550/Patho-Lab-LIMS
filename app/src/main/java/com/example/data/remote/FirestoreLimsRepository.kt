@@ -832,6 +832,141 @@ class FirestoreLimsRepository(
         }
     }
 
+    suspend fun replaceExpense(oldExpenseId: String, updated: ExpenseRecord) {
+        try {
+            requireUid()
+            deleteExpense(oldExpenseId)
+            upsertExpense(updated)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "labs/$labId/expenses/${updated.id}")
+            throw e
+        }
+    }
+
+    suspend fun updateOrderAsAdmin(order: LabOrder) {
+        val path = "labs/$labId/orders/${order.id}"
+        try {
+            requireUid()
+            val members = getMembers()
+            val payload = mutableMapOf<String, Any?>(
+                "memberUids" to members,
+                "patientName" to order.patientName,
+                "patientAge" to order.patientAge,
+                "patientGender" to order.patientGender.name,
+                "patientMobile" to order.patientMobile,
+                "doctorId" to order.doctorId,
+                "doctorName" to order.doctorName,
+                "collectionCenter" to order.collectionCenter,
+                "collectionType" to order.collectionType.name,
+                "status" to order.status.name,
+                "statusTimestampsJson" to LimsJson.timestampMapAdapter.toJson(order.statusTimestamps),
+                "selectedTestsJson" to LimsJson.orderedTestsAdapter.toJson(order.selectedTests),
+                "subtotal" to order.subtotal,
+                "discountType" to order.discountType.name,
+                "discountValue" to order.discountValue,
+                "netPayable" to order.netPayable,
+                "amountPaid" to order.amountPaid,
+                "balanceDue" to order.balanceDue,
+                "paymentMode" to order.paymentMode.name,
+                "updatedAtMillis" to System.currentTimeMillis(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            labDocRef.collection("orders").document(order.id).update(payload).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            throw e
+        }
+    }
+
+    suspend fun deleteOrder(orderId: String) {
+        val path = "labs/$labId/orders/$orderId"
+        try {
+            requireUid()
+            val resSnap = labDocRef.collection("results")
+                .whereArrayContains("memberUids", currentUserId)
+                .get()
+                .await()
+            resSnap.documents
+                .filter { it.getString("orderId") == orderId }
+                .forEach { it.reference.delete().await() }
+            labDocRef.collection("orders").document(orderId).delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, path)
+            throw e
+        }
+    }
+
+    suspend fun upsertPatient(patient: PatientRecord) {
+        val path = "labs/$labId/patients/${patient.id}"
+        try {
+            requireUid()
+            val members = getMembers()
+            val ref = labDocRef.collection("patients").document(patient.id)
+            val exists = ref.get().await().exists()
+            if (!exists) {
+                ref.set(
+                    mapOf(
+                        "memberUids" to members,
+                        "mobile" to patient.mobile,
+                        "name" to patient.name,
+                        "age" to patient.age,
+                        "gender" to patient.gender.name,
+                        "updatedAtMillis" to patient.updatedAt,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                ref.update(
+                    mapOf(
+                        "memberUids" to members,
+                        "mobile" to patient.mobile,
+                        "name" to patient.name,
+                        "age" to patient.age,
+                        "gender" to patient.gender.name,
+                        "updatedAtMillis" to patient.updatedAt,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            throw e
+        }
+    }
+
+    suspend fun deletePatient(patientId: String) {
+        try {
+            requireUid()
+            labDocRef.collection("patients").document(patientId).delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "labs/$labId/patients/$patientId")
+            throw e
+        }
+    }
+
+    suspend fun deleteDoctorSettlement(settlementId: String) {
+        try {
+            requireUid()
+            labDocRef.collection("settlements").document(settlementId).delete().await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "labs/$labId/settlements/$settlementId")
+            throw e
+        }
+    }
+
     // Staff & Role Management
     suspend fun inviteStaffMember(email: String, role: StaffRole, labName: String): Result<Unit> {
         val inviteId = "inv_${UUID.randomUUID().toString().replace("-", "").take(12)}"

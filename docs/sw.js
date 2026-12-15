@@ -1,4 +1,4 @@
-const CACHE_NAME = 'patholab-lims-offline-v1';
+const CACHE_NAME = 'patholab-lims-offline-v3';
 const APP_SHELL = [
   './',
   './index.html',

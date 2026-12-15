@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,16 +23,19 @@ import androidx.compose.ui.unit.dp
 import com.example.model.DiscountType
 import com.example.model.LabOrder
 import com.example.model.LabSettings
+import com.example.model.TubeType
 import com.example.ui.components.SampleBarcodeView
+import com.example.ui.components.TubeTypeBadge
 import com.example.ui.components.formatRupee
 import com.example.ui.theme.*
 import com.example.util.PrintAndShareHelper
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReceiptPreviewScreen(
     order: LabOrder,
     settings: LabSettings,
+    tubes: List<TubeType> = emptyList(),
     onBack: () -> Unit,
     onOpenResultEntry: () -> Unit
 ) {
@@ -89,6 +93,16 @@ fun ReceiptPreviewScreen(
                             Spacer(Modifier.width(6.dp))
                             Text("WhatsApp Receipt")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            PrintAndShareHelper.printVialBarcodeLabelsHtml(context, order, tubes, settings)
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("receipt_vial_labels_button")
+                    ) {
+                        Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Print Vial Barcode Labels (${tubes.size.coerceAtLeast(1)} Tube${if (tubes.size > 1) "s" else ""})")
                     }
                 }
             }
@@ -168,6 +182,18 @@ fun ReceiptPreviewScreen(
                         sampleId = order.sampleId,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
+
+                    if (tubes.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            tubes.forEach { tube ->
+                                TubeTypeBadge(tubeType = tube)
+                            }
+                        }
+                    }
 
                     HorizontalDivider()
 

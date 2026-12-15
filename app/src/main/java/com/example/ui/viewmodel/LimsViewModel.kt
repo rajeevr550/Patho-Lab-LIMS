@@ -473,6 +473,53 @@ class LimsViewModel(
         }
     }
 
+    fun editExpense(oldId: String, title: String, category: String, amount: Double, mode: PaymentMode, notes: String) {
+        launchSafe("Expense updated") {
+            repository.replaceExpense(
+                oldExpenseId = oldId,
+                updated = ExpenseRecord(
+                    id = RoomLimsRepository.newId("exp"),
+                    title = title.trim(),
+                    category = category.trim(),
+                    amount = amount,
+                    paymentMode = mode,
+                    timestamp = System.currentTimeMillis(),
+                    notes = notes.trim()
+                )
+            )
+        }
+    }
+
+    fun updateOrderAsAdmin(order: LabOrder) {
+        launchSafe("Order ${order.sampleId} updated") {
+            repository.updateOrderAsAdmin(order)
+        }
+    }
+
+    fun deleteOrder(orderId: String) {
+        launchSafe("Order & linked results deleted") {
+            repository.deleteOrder(orderId)
+        }
+    }
+
+    fun upsertPatient(patient: PatientRecord) {
+        launchSafe("Patient ${patient.name} updated") {
+            repository.upsertPatient(patient)
+        }
+    }
+
+    fun deletePatient(patientId: String) {
+        launchSafe("Patient removed") {
+            repository.deletePatient(patientId)
+        }
+    }
+
+    fun deleteSettlement(settlementId: String) {
+        launchSafe("Commission settlement removed") {
+            repository.deleteDoctorSettlement(settlementId)
+        }
+    }
+
     fun updateSettings(newSettings: LabSettings) {
         launchSafe("Lab settings synced across devices") {
             repository.updateSettings(newSettings)

@@ -311,10 +311,10 @@ object PrintAndShareHelper {
                         <div><strong>Ref. By:</strong> ${escapeHtml(order.doctorName)}</div>
                     </div>
                     <div>
+                        <div style="margin-bottom:4px;">${buildBarcodeSvg(order.sampleId, 24)}</div>
                         <div><strong>Sample ID:</strong> ${escapeHtml(order.sampleId)}</div>
                         <div><strong>Collection Center:</strong> ${escapeHtml(order.collectionCenter)} (${order.collectionType.label})</div>
-                        <div><strong>Sample Collected:</strong> ${formatDateTime(collectedTime)}</div>
-                        <div><strong>Reported On:</strong> ${formatDateTime(reportedTime)}</div>
+                        <div><strong>Collected:</strong> ${formatDateTime(collectedTime)} • <strong>Reported:</strong> ${formatDateTime(reportedTime)}</div>
                     </div>
                 </div>
                 $testSections
@@ -338,6 +338,166 @@ object PrintAndShareHelper {
         """.trimIndent()
 
         triggerWebPrint(context, "Report_${order.sampleId}", html)
+    }
+
+    fun printVialBarcodeLabelsHtml(
+        context: Context,
+        order: LabOrder,
+        tubes: List<TubeType>,
+        settings: LabSettings
+    ) {
+        val effectiveTubes = tubes.ifEmpty { listOf(TubeType.SERUM) }
+        val barcodeSvg = buildBarcodeSvg(order.sampleId, 28)
+        val testCodes = order.selectedTests.joinToString(", ") { it.code }
+        val timeStr = formatShortTime(order.createdAt)
+
+        val stickersHtml = effectiveTubes.mapIndexed { idx, tube ->
+            val stripBg = when (tube) {
+                TubeType.EDTA -> "#7C3AED"
+                TubeType.SERUM -> "#DC2626"
+                TubeType.FLUORIDE -> "#475569"
+                TubeType.URINE -> "#D97706"
+                TubeType.OTHER -> "#0284C7"
+            }
+            """
+            <div class="sticker">
+                <div class="strip" style="background:$stripBg;">
+                    <span>${escapeHtml(tube.label.uppercase())}</span>
+                    <span>TUBE ${idx + 1}/${effectiveTubes.size}</span>
+                </div>
+                <div class="body">
+                    <div class="row bold">
+                        <span>${escapeHtml(order.patientName)}</span>
+                        <span>${order.patientAge}Y/${order.patientGender.label.first()}</span>
+                    </div>
+                    <div class="bc">$barcodeSvg</div>
+                    <div class="row mono">
+                        <span>${escapeHtml(order.sampleId)}</span>
+                        <span style="color:#475569;font-weight:normal;">${escapeHtml(order.collectionCenter)}</span>
+                    </div>
+                    <div class="row foot">
+                        <span>${escapeHtml(testCodes)}</span>
+                        <span>$timeStr</span>
+                    </div>
+                </div>
+            </div>
+            """.trimIndent()
+        }.joinToString("\n")
+
+        val html = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <meta charset="utf-8"/>
+            <style>
+                @page { size: auto; margin: 6mm; }
+                body { font-family: Arial, Helvetica, sans-serif; color: #0F172A; margin: 0; }
+                .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+                .sticker { width: 54mm; border: 1.5px solid #0F172A; border-radius: 5px; overflow: hidden; page-break-inside: avoid; }
+                .strip { color: #FFFFFF; font-size: 9px; font-weight: bold; padding: 3px 6px; display: flex; justify-content: space-between; }
+                .body { padding: 5px 6px; }
+                .row { display: flex; justify-content: space-between; gap: 4px; font-size: 9.5px; }
+                .bold { font-weight: bold; margin-bottom: 3px; }
+                .mono { font-family: monospace; font-weight: bold; font-size: 9px; margin-top: 2px; }
+                .bc { text-align: center; }
+                .foot { border-top: 1px solid #CBD5E1; margin-top: 3px; padding-top: 2px; font-size: 8.5px; color: #334155; }
+            </style>
+            </head>
+            <body>
+                <div style="font-size:11px;font-weight:bold;margin-bottom:8px;">${escapeHtml(settings.labName)} • Sample Vial Barcode Stickers (${escapeHtml(order.sampleId)})</div>
+                <div class="grid">$stickersHtml</div>
+            </body>
+            </html>
+        """.trimIndent()
+
+        triggerWebPrint(context, "VialLabels_${order.sampleId}", html)
+    }
+
+    fun printDailyCollectionReportHtml(
+        context: Context,
+        settings: LabSettings,
+        orders: List<LabOrder>,
+        expenses: List<ExpenseRecord>,
+        branchLabel: String
+    ) {
+        val netBilled = orders.sumOf { it.netPayable }
+        val cashTotal = orders.filter { it.paymentMode == PaymentMode.CASH }.sumOf { it.amountPaid }
+        val upiTotal = orders.filter { it.paymentMode == PaymentMode.UPI }.sumOf { it.amountPaid }
+        val cardTotal = orders.filter { it.paymentMode == PaymentMode.CARD }.sumOf { it.amountPaid }
+        val pendingDue = orders.sumOf { it.balanceDue }
+        val totalExpenses = expenses.sumOf { it.amount }
+        val netCashInHand = cashTotal - totalExpenses
+
+        val rows = orders.sortedByDescending { it.createdAt }.joinToString("") { o ->
+            """
+            <tr>
+                <td style="font-family:monospace;font-weight:bold;">${escapeHtml(o.sampleId)}</td>
+                <td>${escapeHtml(o.patientName)}<br/><small style="color:#64748B;">Ref: ${escapeHtml(o.doctorName)}</small></td>
+                <td>${escapeHtml(o.collectionCenter)}</td>
+                <td style="text-align:right;">₹${o.netPayable.toInt()}</td>
+                <td style="text-align:right;color:#047857;font-weight:bold;">₹${o.amountPaid.toInt()}</td>
+                <td style="text-align:right;color:${if (o.balanceDue > 0) "#DC2626" else "#64748B"};">₹${o.balanceDue.toInt()}</td>
+                <td>${escapeHtml(o.paymentMode.label)}</td>
+            </tr>
+            """.trimIndent()
+        }
+
+        val html = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <meta charset="utf-8"/>
+            <style>
+                @page { size: A4; margin: 12mm; }
+                body { font-family: Arial, Helvetica, sans-serif; color: #0F172A; font-size: 11.5px; margin: 0; }
+                .top { display: flex; justify-content: space-between; border-bottom: 2px solid #0B6E7E; padding-bottom: 8px; margin-bottom: 12px; }
+                .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+                .kpi { border: 1px solid #CBD5E1; background: #F8FAFC; border-radius: 6px; padding: 8px; }
+                .kpi-lbl { font-size: 10px; color: #64748B; text-transform: uppercase; }
+                .kpi-val { font-size: 15px; font-weight: bold; margin-top: 2px; }
+                table { width: 100%; border-collapse: collapse; }
+                th { background: #F1F5F9; padding: 6px; text-align: left; border-bottom: 1px solid #CBD5E1; font-size: 10.5px; }
+                td { padding: 6px; border-bottom: 1px solid #E2E8F0; }
+            </style>
+            </head>
+            <body>
+                <div class="top">
+                    <div>
+                        <div style="font-size:18px;font-weight:bold;color:#0B6E7E;">${escapeHtml(settings.labName)}</div>
+                        <div style="font-size:10.5px;color:#475569;">${escapeHtml(settings.address)} • Ph: ${escapeHtml(settings.phone)}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:13px;font-weight:bold;">DAILY COLLECTION / MIS REGISTER</div>
+                        <div style="font-size:10.5px;color:#475569;">Branch: ${escapeHtml(branchLabel)} • Printed: ${formatDateTime(System.currentTimeMillis())}</div>
+                    </div>
+                </div>
+                <div class="kpi-grid">
+                    <div class="kpi"><div class="kpi-lbl">Total Cases / Net Billed</div><div class="kpi-val">${orders.size} • ₹${netBilled.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Cash Collected</div><div class="kpi-val" style="color:#047857;">₹${cashTotal.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">UPI + Card Collected</div><div class="kpi-val" style="color:#1D4ED8;">₹${(upiTotal + cardTotal).toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Pending Balance Due</div><div class="kpi-val" style="color:#DC2626;">₹${pendingDue.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Recorded Expenses</div><div class="kpi-val" style="color:#B45309;">- ₹${totalExpenses.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Net Cash in Hand</div><div class="kpi-val" style="color:#0B6E7E;">₹${netCashInHand.toInt()}</div></div>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Sample ID</th>
+                            <th>Patient & Doctor</th>
+                            <th>Branch</th>
+                            <th style="text-align:right;">Net Bill</th>
+                            <th style="text-align:right;">Paid</th>
+                            <th style="text-align:right;">Due</th>
+                            <th>Mode</th>
+                        </tr>
+                    </thead>
+                    <tbody>$rows</tbody>
+                </table>
+            </body>
+            </html>
+        """.trimIndent()
+
+        triggerWebPrint(context, "DailyMIS_${System.currentTimeMillis()}", html)
     }
 
     private fun triggerWebPrint(context: Context, jobName: String, html: String) {
@@ -366,19 +526,40 @@ object PrintAndShareHelper {
         }
     }
 
-    private fun buildBarcodeSvg(code: String): String {
+    private val code39Patterns = mapOf(
+        '0' to "nnnwwnwnn", '1' to "wnnwnnnnw", '2' to "nnwwnnnnw", '3' to "wnwwnnnnn",
+        '4' to "nnnwwnnnw", '5' to "wnnwwnnnn", '6' to "nnwwwnnnn", '7' to "nnnwnnwnw",
+        '8' to "wnnwnnwnn", '9' to "nnwwnnwnn", 'A' to "wnnnnwnnw", 'B' to "nnwnnwnnw",
+        'C' to "wnwnnwnnn", 'D' to "nnnnwwnnw", 'E' to "wnnnwwnnn", 'F' to "nnwnwwnnn",
+        'G' to "nnnnnwwnw", 'H' to "wnnnnwwnn", 'I' to "nnwnnwwnn", 'J' to "nnnnwwwnn",
+        'K' to "wnnnnnnww", 'L' to "nnwnnnnww", 'M' to "wnwnnnnwn", 'N' to "nnnnwnnww",
+        'O' to "wnnnwnnwn", 'P' to "nnwnwnnwn", 'Q' to "nnnnnnwww", 'R' to "wnnnnnwwn",
+        'S' to "nnwnnnwwn", 'T' to "nnnnwnwwn", 'U' to "wwnnnnnnw", 'V' to "nwwnnnnnw",
+        'W' to "wwwnnnnnn", 'X' to "nwnnwnnnw", 'Y' to "wwnnwnnnn", 'Z' to "nwwnwnnnn",
+        '-' to "nwnnnnwnw", '.' to "wwnnnnwnn", ' ' to "nwwnnnwnn", '/' to "nwnwnnnwn",
+        '+' to "nwnnnwnwn", '$' to "nwnwnwnnn", '%' to "nnnwnwnwn", '*' to "nwnnwnwnn"
+    )
+
+    private fun buildBarcodeSvg(code: String, height: Int = 32): String {
+        val clean = code.uppercase(Locale.US).filter { code39Patterns.containsKey(it) && it != '*' }.ifBlank { "LAB" }
+        val encoded = "*$clean*"
         val bars = StringBuilder()
-        var x = 2
-        code.forEachIndexed { idx, ch ->
-            val v = ch.code
-            val w1 = (v % 3) + 1
-            val w2 = ((v + idx) % 2) + 1
-            bars.append("<rect x='$x' y='0' width='$w1' height='32' fill='#0F172A'/>")
-            x += w1 + w2
-            bars.append("<rect x='$x' y='0' width='1' height='32' fill='#0F172A'/>")
-            x += 2 + (idx % 2)
+        var x = 4.0
+        val narrow = 1.3
+        val wide = 3.1
+        encoded.forEach { ch ->
+            val pattern = code39Patterns[ch] ?: "nwnnnnwnw"
+            pattern.forEachIndexed { idx, p ->
+                val w = if (p == 'w') wide else narrow
+                if (idx % 2 == 0) {
+                    bars.append("<rect x='${"%.1f".format(Locale.US, x)}' y='0' width='${"%.1f".format(Locale.US, w)}' height='$height' fill='#0F172A'/>")
+                }
+                x += w
+            }
+            x += narrow
         }
-        return "<svg width='$x' height='34' viewBox='0 0 $x 34' xmlns='http://www.w3.org/2000/svg'>$bars</svg>"
+        val totalWidth = (x + 4).toInt()
+        return "<svg width='100%' height='$height' style='max-width:${minOf(totalWidth, 220)}px;' viewBox='0 0 $totalWidth $height' xmlns='http://www.w3.org/2000/svg'>$bars</svg>"
     }
 
     private fun buildQrSvg(seed: String): String {

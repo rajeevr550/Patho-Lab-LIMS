@@ -37,6 +37,7 @@ import com.example.ui.theme.FlagHighBg
 import com.example.ui.theme.FlagHighRed
 import com.example.ui.theme.PathoLabTheme
 import com.example.ui.viewmodel.LimsViewModel
+import com.example.util.PrintAndShareHelper
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -65,6 +66,7 @@ sealed interface SubScreenRoute {
     data class ReportPreview(val orderId: String) : SubScreenRoute
     data object SettingsBackup : SubScreenRoute
     data object StaffRoles : SubScreenRoute
+    data object AdminPanel : SubScreenRoute
 }
 
 class MainActivity : ComponentActivity() {
@@ -311,10 +313,12 @@ fun PathoLabApp(
     onSwitchWorkspace: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val doctors by viewModel.doctors.collectAsStateWithLifecycle()
     val settlements by viewModel.settlements.collectAsStateWithLifecycle()
     val tests by viewModel.tests.collectAsStateWithLifecycle()
+    val patients by viewModel.patients.collectAsStateWithLifecycle()
     val orders by viewModel.orders.collectAsStateWithLifecycle()
     val filteredOrdersByBranch by viewModel.filteredOrdersByBranch.collectAsStateWithLifecycle()
     val availableBranches by viewModel.availableBranches.collectAsStateWithLifecycle()
@@ -392,9 +396,13 @@ fun PathoLabApp(
             is SubScreenRoute.Receipt -> {
                 val order = findOrder(activeSub.orderId)
                 if (order != null) {
+                    val resolvedTubes = remember(order, tests) {
+                        viewModel.resolveTubesForOrder(order)
+                    }
                     ReceiptPreviewScreen(
                         order = order,
                         settings = settings,
+                        tubes = resolvedTubes,
                         onBack = { subRoute = SubScreenRoute.None },
                         onOpenResultEntry = {
                             if (currentRole.canEnterResults) {
@@ -490,6 +498,44 @@ fun PathoLabApp(
                 )
             }
 
+            SubScreenRoute.AdminPanel -> {
+                AdminPanelScreen(
+                    settings = settings,
+                    currentRole = currentRole,
+                    orders = orders,
+                    patients = patients,
+                    tests = tests,
+                    doctors = doctors,
+                    settlements = settlements,
+                    inventory = inventory,
+                    expenses = expenses,
+                    staffMembers = staffMembers,
+                    sentInvites = sentInvites,
+                    onBack = { subRoute = SubScreenRoute.None },
+                    onSaveSettings = { viewModel.updateSettings(it) },
+                    onUpdateOrder = { viewModel.updateOrderAsAdmin(it) },
+                    onDeleteOrder = { viewModel.deleteOrder(it) },
+                    onOpenOrderResults = { order -> subRoute = SubScreenRoute.ResultEntry(order.id) },
+                    onOpenOrderReport = { order -> subRoute = SubScreenRoute.ReportPreview(order.id) },
+                    onUpsertPatient = { viewModel.upsertPatient(it) },
+                    onDeletePatient = { viewModel.deletePatient(it) },
+                    onUpsertTest = { viewModel.upsertTest(it) },
+                    onDeleteTest = { viewModel.deleteTest(it) },
+                    onUpsertDoctor = { viewModel.upsertDoctor(it) },
+                    onDeleteDoctor = { viewModel.deleteDoctor(it) },
+                    onDeleteSettlement = { viewModel.deleteSettlement(it) },
+                    onUpsertInventory = { viewModel.upsertInventoryItem(it) },
+                    onDeleteInventory = { viewModel.deleteInventoryItem(it) },
+                    onAddExpense = { t, c, a, m, n -> viewModel.addExpense(t, c, a, m, n) },
+                    onEditExpense = { oldId, t, c, a, m, n -> viewModel.editExpense(oldId, t, c, a, m, n) },
+                    onDeleteExpense = { viewModel.deleteExpense(it) },
+                    onOpenStaffRoles = { subRoute = SubScreenRoute.StaffRoles },
+                    onOpenSettingsBackup = { subRoute = SubScreenRoute.SettingsBackup },
+                    onSwitchWorkspace = onSwitchWorkspace,
+                    onSyncPermissions = { viewModel.syncStaffPermissions() }
+                )
+            }
+
             SubScreenRoute.None -> {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val useNavRail = maxWidth >= 720.dp
@@ -503,6 +549,9 @@ fun PathoLabApp(
                                         verticalArrangement = Arrangement.spacedBy(4.dp),
                                         modifier = Modifier.padding(top = 8.dp)
                                     ) {
+                                        IconButton(onClick = { subRoute = SubScreenRoute.AdminPanel }) {
+                                            Icon(Icons.Default.AdminPanelSettings, contentDescription = "Admin Control Panel")
+                                        }
                                         IconButton(onClick = { subRoute = SubScreenRoute.StaffRoles }) {
                                             Icon(Icons.Default.Group, contentDescription = "Team and Roles")
                                         }
@@ -572,6 +621,16 @@ fun PathoLabApp(
                                         }
                                     },
                                     actions = {
+                                        IconButton(
+                                            onClick = { subRoute = SubScreenRoute.AdminPanel },
+                                            modifier = Modifier.testTag("topbar_admin_panel_button")
+                                        ) {
+                                            Icon(
+                                                Icons.Default.AdminPanelSettings,
+                                                contentDescription = "Admin Panel",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                         Box(
                                             modifier = Modifier
                                                 .clickable { subRoute = SubScreenRoute.StaffRoles }
@@ -657,6 +716,15 @@ fun PathoLabApp(
                                             onOpenReport = { order -> subRoute = SubScreenRoute.ReportPreview(order.id) },
                                             onCollectDue = { id, amt, mode -> viewModel.collectDue(id, amt, mode) },
                                             onLoadDemoData = { viewModel.loadDemoData() },
+                                            expenses = expenses,
+                                            onPrintVialLabels = { order ->
+                                                PrintAndShareHelper.printVialBarcodeLabelsHtml(
+                                                    context = context,
+                                                    order = order,
+                                                    tubes = viewModel.resolveTubesForOrder(order),
+                                                    settings = settings
+                                                )
+                                            },
                                             currentRole = currentRole,
                                             availableBranches = availableBranches,
                                             selectedBranch = selectedBranchFilter,
@@ -701,6 +769,14 @@ fun PathoLabApp(
                                             onUpdateStatus = { id, status -> viewModel.updateOrderStatus(id, status) },
                                             onOpenResultEntry = { order -> subRoute = SubScreenRoute.ResultEntry(order.id) },
                                             onOpenReport = { order -> subRoute = SubScreenRoute.ReportPreview(order.id) },
+                                            onPrintVialLabels = { order ->
+                                                PrintAndShareHelper.printVialBarcodeLabelsHtml(
+                                                    context = context,
+                                                    order = order,
+                                                    tubes = viewModel.resolveTubesForOrder(order),
+                                                    settings = settings
+                                                )
+                                            },
                                             currentRole = currentRole
                                         )
 

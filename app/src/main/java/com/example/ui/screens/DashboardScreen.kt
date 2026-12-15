@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,8 @@ fun DashboardScreen(
     onOpenReport: (LabOrder) -> Unit,
     onCollectDue: (String, Double, PaymentMode) -> Unit,
     onLoadDemoData: () -> Unit,
+    expenses: List<ExpenseRecord> = emptyList(),
+    onPrintVialLabels: (LabOrder) -> Unit = {},
     currentRole: StaffRole = StaffRole.ADMIN,
     availableBranches: List<String> = emptyList(),
     selectedBranch: String? = null,
@@ -56,6 +59,7 @@ fun DashboardScreen(
     totalLabCount: Int = 1,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var dueCollectionOrder by remember { mutableStateOf<LabOrder?>(null) }
 
@@ -152,7 +156,10 @@ fun DashboardScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             if (currentRole.canRegisterAndBill) {
                                 Button(
                                     onClick = onNewRegistration,
@@ -166,6 +173,24 @@ fun DashboardScreen(
                                     Spacer(Modifier.width(6.dp))
                                     Text("New Patient", fontWeight = FontWeight.Bold)
                                 }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    PrintAndShareHelper.printDailyCollectionReportHtml(
+                                        context = context,
+                                        settings = settings,
+                                        orders = orders,
+                                        expenses = expenses,
+                                        branchLabel = selectedBranch ?: "All Branches"
+                                    )
+                                },
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier.testTag("dashboard_print_mis_button")
+                            ) {
+                                Icon(Icons.Default.Summarize, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Daily MIS")
                             }
                             if (orders.isEmpty() && currentRole.canManageStaffAndSettings) {
                                 OutlinedButton(
@@ -372,6 +397,7 @@ fun DashboardScreen(
                     },
                     onEnterResults = { onOpenResultEntry(order) },
                     onPrintBill = { onOpenReceipt(order) },
+                    onPrintVialLabels = { onPrintVialLabels(order) },
                     onViewReport = { onOpenReport(order) },
                     onPayDue = { dueCollectionOrder = order }
                 )
@@ -401,6 +427,7 @@ private fun OrderQuickCard(
     onCollectSample: () -> Unit,
     onEnterResults: () -> Unit,
     onPrintBill: () -> Unit,
+    onPrintVialLabels: () -> Unit,
     onViewReport: () -> Unit,
     onPayDue: () -> Unit
 ) {
@@ -543,6 +570,14 @@ private fun OrderQuickCard(
                     Icon(Icons.AutoMirrored.Filled.ReceiptLong, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Print Bill", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = onPrintVialLabels,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Vial", style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = onViewReport,

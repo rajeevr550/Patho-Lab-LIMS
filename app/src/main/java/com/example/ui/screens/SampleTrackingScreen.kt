@@ -32,6 +32,7 @@ fun SampleTrackingScreen(
     onUpdateStatus: (String, SampleStatus) -> Unit,
     onOpenResultEntry: (LabOrder) -> Unit,
     onOpenReport: (LabOrder) -> Unit,
+    onPrintVialLabels: (LabOrder) -> Unit = {},
     currentRole: StaffRole = StaffRole.ADMIN,
     modifier: Modifier = Modifier
 ) {
@@ -129,7 +130,8 @@ fun SampleTrackingScreen(
                         currentRole = currentRole,
                         onAdvanceStatus = { next -> onUpdateStatus(order.id, next) },
                         onEnterResults = { onOpenResultEntry(order) },
-                        onOpenReport = { onOpenReport(order) }
+                        onOpenReport = { onOpenReport(order) },
+                        onPrintVialLabels = { onPrintVialLabels(order) }
                     )
                 }
             }
@@ -145,7 +147,8 @@ private fun SampleQueueCard(
     currentRole: StaffRole,
     onAdvanceStatus: (SampleStatus) -> Unit,
     onEnterResults: () -> Unit,
-    onOpenReport: () -> Unit
+    onOpenReport: () -> Unit,
+    onPrintVialLabels: () -> Unit
 ) {
     var showTimeline by remember { mutableStateOf(false) }
     val nextStatus = order.status.nextStatus()
@@ -238,6 +241,14 @@ private fun SampleQueueCard(
                     ) {
                         Text("Results", style = MaterialTheme.typography.labelMedium)
                     }
+                }
+                OutlinedButton(
+                    onClick = onPrintVialLabels,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Vial Barcode", style = MaterialTheme.typography.labelMedium)
                 }
                 if (order.status == SampleStatus.REPORT_READY || order.status == SampleStatus.DELIVERED) {
                     OutlinedButton(

@@ -278,6 +278,8 @@
     @media (min-width: 640px) {
       .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sm\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
       .sm\:w-64 { width: 16rem; }
       .sm\:w-72 { width: 18rem; }
       .sm\:w-auto { width: auto; }
@@ -285,6 +287,8 @@
       .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
       .sm\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
     }
+    .max-w-lg { max-width: 32rem; }
+    .pb-1 { padding-bottom: 0.25rem; }
     @media (min-width: 768px) {
       .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
@@ -314,10 +318,136 @@
       }
       .print-a4 { width: 100% !important; padding: 8mm !important; }
       .print-thermal { width: 80mm !important; margin: 0 auto !important; font-size: 11px !important; }
+      .print-labels { width: 100% !important; }
+      .vial-sticker { page-break-inside: avoid; break-inside: avoid; }
+      .print-only-block { display: block !important; }
       @page { margin: 8mm; }
     }
     .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
     .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+    /* Authentic Clinical Lab Workstation Shell */
+    .lims-shell { display: flex; min-height: 100vh; width: 100%; }
+    .lims-sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      background: #0b2530;
+      color: #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #133b4a;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 45;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+    }
+    .lims-sidebar.open { transform: translateX(0); }
+    .lims-sidebar-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 40;
+    }
+    .lims-main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #f1f5f9; }
+    @media (min-width: 1024px) {
+      .lims-sidebar { position: sticky; top: 0; height: 100vh; transform: translateX(0); }
+      .lims-sidebar-overlay { display: none !important; }
+      .lg\:hidden { display: none !important; }
+      .lg\:flex { display: flex !important; }
+      .lg\:inline-flex { display: inline-flex !important; }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .lg\:col-span-4 { grid-column: span 4 / span 4; }
+      .lg\:col-span-8 { grid-column: span 8 / span 8; }
+    }
+    .nav-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #648c9c;
+      padding: 12px 14px 4px;
+    }
+    .nav-item-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin: 1px 0;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #cbd5e1;
+      text-align: left;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-item-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+    .nav-item-btn.active {
+      background: #0d9488;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
+    }
+    .nav-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+    }
+    .nav-badge-alert { background: #e11d48; color: #ffffff; }
+    .nav-badge-warn { background: #f59e0b; color: #0f172a; }
+    .kbd-hint {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+    }
+    .vial-sticker {
+      width: 240px;
+      border: 1.5px solid #0f172a;
+      border-radius: 6px;
+      background: #ffffff;
+      overflow: hidden;
+      font-size: 10px;
+      line-height: 1.25;
+    }
+    .vial-strip-edta { background: #7c3aed; color: #ffffff; }
+    .vial-strip-serum { background: #dc2626; color: #ffffff; }
+    .vial-strip-fluoride { background: #475569; color: #ffffff; }
+    .vial-strip-urine { background: #d97706; color: #ffffff; }
+    .auth-stamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1.5px solid #059669;
+      color: #047857;
+      background: #ecfdf5;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .shrink-0 { flex-shrink: 0; }
+    .min-w-0 { min-width: 0; }
+    .max-w-3xl { max-width: 48rem; }
+    .max-w-5xl { max-width: 64rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .bg-teal-900 { background-color: #134e4a; }
+    .text-teal-200 { color: #99f6e4; }
+    .text-teal-300 { color: #5eead4; }
+    .border-teal-800 { border-color: #115e59; }
+    .border-2 { border-width: 2px; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
@@ -399,6 +529,74 @@
           }
         }
         return `<svg viewBox="0 0 ${size} ${size}" class="w-20 h-20 border border-slate-200 p-1 bg-white rounded">${cells.join('')}</svg>`;
+      }
+
+      const CODE39_MAP = {
+        '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn',
+        '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw',
+        '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', 'A': 'wnnnnwnnw', 'B': 'nnwnnwnnw',
+        'C': 'wnwnnwnnn', 'D': 'nnnnwwnnw', 'E': 'wnnnwwnnn', 'F': 'nnwnwwnnn',
+        'G': 'nnnnnwwnw', 'H': 'wnnnnwwnn', 'I': 'nnwnnwwnn', 'J': 'nnnnwwwnn',
+        'K': 'wnnnnnnww', 'L': 'nnwnnnnww', 'M': 'wnwnnnnwn', 'N': 'nnnnwnnww',
+        'O': 'wnnnwnnwn', 'P': 'nnwnwnnwn', 'Q': 'nnnnnnwww', 'R': 'wnnnnnwwn',
+        'S': 'nnwnnnwwn', 'T': 'nnnnwnwwn', 'U': 'wwnnnnnnw', 'V': 'nwwnnnnnw',
+        'W': 'wwwnnnnnn', 'X': 'nwnnwnnnw', 'Y': 'wwnnwnnnn', 'Z': 'nwwnwnnnn',
+        '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '/': 'nwnwnnnwn',
+        '+': 'nwnnnwnwn', '$': 'nwnwnwnnn', '%': 'nnnwnwnwn', '*': 'nwnnwnwnn'
+      };
+
+      function buildCode39Svg(rawText, barHeight) {
+        const h = barHeight || 34;
+        const clean = String(rawText || 'LAB').toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, '');
+        const encoded = `*${clean}*`;
+        let x = 6;
+        const narrow = 1.4;
+        const wide = 3.4;
+        const rects = [];
+        for (let i = 0; i < encoded.length; i++) {
+          const pat = CODE39_MAP[encoded[i]] || CODE39_MAP['-'];
+          for (let j = 0; j < pat.length; j++) {
+            const w = pat[j] === 'w' ? wide : narrow;
+            if (j % 2 === 0) {
+              rects.push(`<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="${h}" fill="#0f172a"/>`);
+            }
+            x += w;
+          }
+          x += narrow;
+        }
+        const totalW = Math.ceil(x + 6);
+        return `<svg viewBox="0 0 ${totalW} ${h}" style="width:100%;max-width:${Math.min(totalW, 220)}px;height:${h}px;display:block;margin:0 auto;" xmlns="http://www.w3.org/2000/svg">${rects.join('')}</svg>`;
+      }
+
+      function vialStripClass(tube) {
+        const t = String(tube || '').toLowerCase();
+        if (t.includes('edta')) return 'vial-strip-edta';
+        if (t.includes('fluoride')) return 'vial-strip-fluoride';
+        if (t.includes('urine')) return 'vial-strip-urine';
+        return 'vial-strip-serum';
+      }
+
+      function fullPatientName(o) {
+        if (!o) return '';
+        const nm = String(o.patientName || '').trim();
+        const title = String(o.title || '').trim();
+        if (!title) return nm;
+        if (nm.toLowerCase().startsWith(title.toLowerCase())) return nm;
+        return `${title} ${nm}`;
+      }
+
+      function getTubeTestGroups(lab, testIds) {
+        const groups = {};
+        (testIds || []).forEach(tid => {
+          const t = lab.tests.find(x => x.id === tid);
+          if (!t) return;
+          const parts = String(t.tube || 'Serum/Plain').split('+').map(s => s.trim()).filter(Boolean);
+          parts.forEach(tube => {
+            if (!groups[tube]) groups[tube] = [];
+            groups[tube].push(t.code);
+          });
+        });
+        return Object.entries(groups).map(([tube, codes]) => ({ tube, codes }));
       }
 
       const DEFAULT_TESTS = [
@@ -723,13 +921,17 @@
       let db = loadState();
       const ui = {
         tab: 'dashboard',
+        sidebarOpen: false,
         branchFilter: 'ALL',
         search: '',
+        resultSearch: '',
+        misDate: todayIso(),
         sampleStatusFilter: 'ALL',
         selectedOrderId: null,
         modal: null,
         includeLetterhead: true,
         reg: {
+          title: 'Mr.',
           mobile: '',
           name: '',
           age: '',
@@ -748,8 +950,35 @@
         isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
         swReady: false,
         storagePersisted: false,
-        installPrompt: null
+        installPrompt: null,
+        adminTab: 'modules',
+        adminSearch: '',
+        adminUnlocked: false,
+        adminEditingTestId: null
       };
+
+      function ensureAdminConfig(lab) {
+        if (!lab.settings.samplePrefix) lab.settings.samplePrefix = 'LAB';
+        if (!lab.settings.features) {
+          lab.settings.features = {
+            dashboard: true,
+            register: true,
+            dues: true,
+            samples: true,
+            results: true,
+            mis: true,
+            doctors: true,
+            ops: true,
+            settings: true
+          };
+        }
+        if (lab.settings.features.dues === undefined) lab.settings.features.dues = true;
+        if (lab.settings.features.mis === undefined) lab.settings.features.mis = true;
+        if (lab.settings.defaultLetterhead === undefined) {
+          lab.settings.defaultLetterhead = true;
+        }
+        if (db.adminPin === undefined) db.adminPin = '';
+      }
 
       function saveState() {
         try {
@@ -758,7 +987,9 @@
       }
 
       function activeLab() {
-        return db.labs.find(l => l.id === db.activeLabId) || db.labs[0];
+        const lab = db.labs.find(l => l.id === db.activeLabId) || db.labs[0];
+        ensureAdminConfig(lab);
+        return lab;
       }
 
       function syncRegDefaults() {
@@ -950,54 +1181,129 @@
         syncRegDefaults();
         const root = document.getElementById('app');
 
-        const tabs = [
-          { id: 'dashboard', label: 'Dashboard' },
-          { id: 'register', label: 'New Registration' },
-          { id: 'samples', label: 'Sample Queue' },
-          { id: 'results', label: 'Result Entry' },
-          { id: 'doctors', label: 'Doctors & Comm.' },
-          { id: 'ops', label: 'Tests, Stock & Cash' },
-          { id: 'settings', label: 'Settings & Backup' }
+        const feat = lab.settings.features || {};
+        const branchOrders = filteredOrders();
+        const dueCount = branchOrders.filter(o => (Number(o.netPayable || 0) - Number(o.amountPaid || 0)) > 0.01).length;
+        const collectPending = branchOrders.filter(o => o.status === 'Registered').length;
+        const resultPending = branchOrders.filter(o => o.status === 'Sample Collected' || o.status === 'In-Process').length;
+
+        const navGroups = [
+          {
+            title: 'Reception Desk',
+            items: [
+              { id: 'dashboard', label: 'Accession Desk', enabled: feat.dashboard !== false },
+              { id: 'register', label: 'New Billing', kbd: 'F2', enabled: feat.register !== false },
+              { id: 'dues', label: 'Due Collection', badge: dueCount || '', badgeCls: 'nav-badge-alert', enabled: feat.dues !== false }
+            ]
+          },
+          {
+            title: 'Laboratory Floor',
+            items: [
+              { id: 'samples', label: 'Phlebotomy & Vials', badge: collectPending || '', badgeCls: 'nav-badge-warn', enabled: feat.samples !== false },
+              { id: 'results', label: 'Result Workbench', kbd: 'F4', badge: resultPending || '', badgeCls: '', enabled: feat.results !== false }
+            ]
+          },
+          {
+            title: 'Accounts & Masters',
+            items: [
+              { id: 'mis', label: 'Daily MIS / Cash', enabled: feat.mis !== false },
+              { id: 'doctors', label: 'Doctors & Comm.', enabled: feat.doctors !== false },
+              { id: 'ops', label: 'Test Rates & Stock', enabled: feat.ops !== false }
+            ]
+          },
+          {
+            title: 'Administration',
+            items: [
+              { id: 'admin', label: 'Admin Control Panel', enabled: true },
+              { id: 'settings', label: 'Lab Setup & Backup', enabled: feat.settings !== false }
+            ]
+          }
         ];
 
+        const activeTabMeta = navGroups.flatMap(g => g.items).find(i => i.id === ui.tab) || { label: 'PathoLab LIMS' };
+
         root.innerHTML = `
-          <header class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
-            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">P+</div>
-                <div>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight">${escapeHtml(lab.settings.labName)}</h1>
-                    <span class="text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-200 font-medium">Multi-Lab</span>
-                    <span class="text-xs px-2 py-0.5 rounded-full border font-medium ${!ui.isOnline ? 'bg-amber-50 text-amber-800 border-amber-200' : (ui.swReady ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200')}">
-                      ${!ui.isOnline ? 'Offline Mode' : (ui.swReady ? 'Offline Ready' : 'Local Mode')}
-                    </span>
+          <div class="lims-shell">
+            ${ui.sidebarOpen ? `<div id="sidebar-overlay" class="lims-sidebar-overlay no-print"></div>` : ''}
+            <aside class="lims-sidebar no-print ${ui.sidebarOpen ? 'open' : ''}">
+              <div class="p-4 border-b border-teal-800 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-extrabold text-base shrink-0 shadow-sm">P+</div>
+                  <div class="min-w-0">
+                    <div class="font-bold text-white text-sm truncate">${escapeHtml(lab.settings.labName)}</div>
+                    <div class="text-[10px] text-teal-300 truncate">${escapeHtml(lab.settings.regNo || 'CLINICAL LIMS')}</div>
                   </div>
-                  <p class="text-xs text-slate-500">${escapeHtml(lab.settings.regNo)} • ${escapeHtml(lab.settings.phone)}</p>
                 </div>
+                <button id="btn-close-sidebar" class="lg:hidden px-2 py-1 rounded text-xs text-teal-200 border border-teal-800">✕</button>
               </div>
 
-              <div class="flex items-center gap-2 flex-wrap">
-                ${ui.installPrompt ? `<button id="btn-install-pwa" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium">Install Offline App</button>` : ''}
-                <select id="lab-switcher" class="text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                  ${db.labs.map(l => `<option value="${l.id}" ${l.id === lab.id ? 'selected' : ''}>Lab: ${escapeHtml(l.settings.labName)}</option>`).join('')}
-                </select>
-                <button id="btn-new-lab" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-medium">+ New Lab</button>
+              <div class="flex-1 overflow-y-auto px-2.5 pb-4 scrollbar-thin">
+                ${navGroups.map(group => {
+                  const visibleItems = group.items.filter(i => i.enabled);
+                  if (!visibleItems.length) return '';
+                  return `
+                    <div class="nav-group-label">${group.title}</div>
+                    <div>
+                      ${visibleItems.map(item => `
+                        <button data-nav="${item.id}" class="nav-item-btn ${ui.tab === item.id ? 'active' : ''}">
+                          <span class="truncate">${item.label}</span>
+                          <span class="flex items-center gap-1 shrink-0">
+                            ${item.badge ? `<span class="nav-badge ${item.badgeCls}">${item.badge}</span>` : ''}
+                            ${item.kbd ? `<span class="nav-badge">${item.kbd}</span>` : ''}
+                          </span>
+                        </button>
+                      `).join('')}
+                    </div>
+                  `;
+                }).join('')}
               </div>
-            </div>
 
-            <div class="max-w-7xl mx-auto px-4 border-t border-slate-100 flex items-center gap-1 overflow-x-auto scrollbar-thin">
-              ${tabs.map(t => `
-                <button data-nav="${t.id}" class="whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 transition-colors ${ui.tab === t.id ? 'border-brand-600 text-brand-700 bg-brand-50/40' : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'}">
-                  ${t.label}
-                </button>
-              `).join('')}
-            </div>
-          </header>
+              <div class="p-3 border-t border-teal-800 text-[11px] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-teal-200">System Status</span>
+                  <span class="font-semibold ${!ui.isOnline ? 'text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded' : 'text-teal-300'}">${!ui.isOnline ? 'OFFLINE' : (ui.swReady ? 'OFFLINE READY' : 'LOCAL DB')}</span>
+                </div>
+                <div class="text-[10px] text-slate-400 truncate">Pathologist: ${escapeHtml(lab.settings.pathologistName)}</div>
+              </div>
+            </aside>
 
-          <main class="no-print max-w-7xl mx-auto px-4 py-5">
-            ${renderMainContent(lab)}
-          </main>
+            <div class="lims-main-col">
+              <header class="no-print sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+                <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <button id="btn-toggle-sidebar" class="lg:hidden px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-slate-800 text-xs font-bold">☰ Menu</button>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate">${escapeHtml(activeTabMeta.label)}</h1>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full border font-medium ${!ui.isOnline ? 'bg-amber-50 text-amber-800 border-amber-200' : (ui.swReady ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200')}">
+                          ${!ui.isOnline ? 'Offline Mode' : (ui.swReady ? 'Offline Ready' : 'Local Mode')}
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-slate-500 hidden lg:flex items-center gap-2 mt-0.5">
+                        <span><span class="kbd-hint">F2</span> New Bill</span>
+                        <span><span class="kbd-hint">F3</span> Search</span>
+                        <span><span class="kbd-hint">F4</span> Results</span>
+                        <span><span class="kbd-hint">ESC</span> Close</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 flex-wrap">
+                    ${ui.installPrompt ? `<button id="btn-install-pwa" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Install Offline</button>` : ''}
+                    <button data-nav="register" class="text-xs px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">+ New Bill (F2)</button>
+                    <select id="lab-switcher" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-medium text-slate-700 focus:outline-none focus:ring-2">
+                      ${db.labs.map(l => `<option value="${l.id}" ${l.id === lab.id ? 'selected' : ''}>Lab: ${escapeHtml(l.settings.labName)}</option>`).join('')}
+                    </select>
+                    <button id="btn-new-lab" class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold">+ Lab</button>
+                  </div>
+                </div>
+              </header>
+
+              <main class="no-print flex-1 p-4 sm:p-5 max-w-7xl w-full mx-auto">
+                ${renderMainContent(lab)}
+              </main>
+            </div>
+          </div>
 
           ${renderModal(lab)}
         `;
@@ -1008,8 +1314,8 @@
       function renderBranchFilterBar(lab) {
         return `
           <div class="flex items-center gap-2 flex-wrap mb-4">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Branch:</span>
-            <button data-branch-filter="ALL" class="px-3 py-1 rounded-full text-xs font-medium border ${ui.branchFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">All Branches</button>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Center / Branch:</span>
+            <button data-branch-filter="ALL" class="px-3 py-1 rounded-full text-xs font-medium border ${ui.branchFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">All Centers</button>
             ${lab.settings.branches.map(b => `
               <button data-branch-filter="${escapeHtml(b)}" class="px-3 py-1 rounded-full text-xs font-medium border ${ui.branchFilter === b ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'}">${escapeHtml(b)}</button>
             `).join('')}
@@ -1021,11 +1327,14 @@
         switch (ui.tab) {
           case 'dashboard': return renderDashboard(lab);
           case 'register': return renderRegister(lab);
+          case 'dues': return renderDueCollection(lab);
           case 'samples': return renderSampleQueue(lab);
           case 'results': return renderResultEntry(lab);
+          case 'mis': return renderMisReport(lab);
           case 'doctors': return renderDoctors(lab);
           case 'ops': return renderOps(lab);
           case 'settings': return renderSettings(lab);
+          case 'admin': return renderAdminPanel(lab);
           default: return renderDashboard(lab);
         }
       }
@@ -1042,30 +1351,32 @@
         const q = ui.search.trim().toLowerCase();
         const visible = orders.filter(o => {
           if (!q) return true;
-          return o.patientName.toLowerCase().includes(q) ||
+          return fullPatientName(o).toLowerCase().includes(q) ||
             o.mobile.toLowerCase().includes(q) ||
-            o.sampleId.toLowerCase().includes(q);
+            o.sampleId.toLowerCase().includes(q) ||
+            (o.doctorName || '').toLowerCase().includes(q);
         }).slice().sort((a, b) => b.createdAt - a.createdAt);
 
         return `
           ${renderBranchFilterBar(lab)}
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
-            ${kpiCard("Today's Patients", todayOrders.length, 'Orders logged today', 'text-brand-700')}
-            ${kpiCard('Total Collected', formatCurrency(revenue), `${orders.length} total orders`, 'text-emerald-700')}
-            ${kpiCard('Pending Dues', formatCurrency(pendingDues), 'Balance receivable', 'text-rose-600')}
-            ${kpiCard('Samples Collected', collected, 'Phlebotomy & lab', 'text-amber-700')}
-            ${kpiCard('Reports Ready', ready, 'Verified / Delivered', 'text-blue-700')}
+            ${kpiCard("Today's Patients", todayOrders.length, `${orders.length} total cases`, 'text-brand-700')}
+            ${kpiCard('Total Collection', formatCurrency(revenue), 'Cash + UPI + Card', 'text-emerald-700')}
+            ${kpiCard('Pending Dues', formatCurrency(pendingDues), `${orders.filter(o => (o.netPayable - o.amountPaid) > 0).length} unpaid bills`, 'text-rose-600')}
+            ${kpiCard('Samples Collected', collected, 'Phlebotomy & analyzer', 'text-amber-700')}
+            ${kpiCard('Reports Authorized', ready, 'Ready / Delivered', 'text-blue-700')}
           </div>
 
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 class="font-semibold text-slate-900">Recent Patient Orders</h2>
-                <p class="text-xs text-slate-500">Quick search by Patient Name, 10-digit Mobile, or Sample ID</p>
+                <h2 class="font-bold text-slate-900">Clinical Accession & Patient Register</h2>
+                <p class="text-xs text-slate-500">Press F3 to search by Sample ID, Patient Name, Mobile, or Doctor</p>
               </div>
-              <div class="flex items-center gap-2 w-full sm:w-auto">
-                <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search patient, mobile, LAB-..." class="w-full sm:w-72 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-                <button data-nav="register" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium">+ New Patient</button>
+              <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search Sample ID, Patient, Mobile..." class="w-full sm:w-72 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2" />
+                <button data-nav="mis" class="whitespace-nowrap px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Daily MIS</button>
+                <button data-nav="register" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">+ New Registration</button>
               </div>
             </div>
 
@@ -1073,48 +1384,202 @@
               <table class="w-full text-sm text-left">
                 <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                   <tr>
-                    <th class="px-4 py-3">Sample ID & Branch</th>
-                    <th class="px-4 py-3">Patient</th>
-                    <th class="px-4 py-3">Tests</th>
-                    <th class="px-4 py-3">Billing</th>
-                    <th class="px-4 py-3">Status</th>
-                    <th class="px-4 py-3 text-right">Quick Actions</th>
+                    <th class="px-4 py-3">Lab / Sample ID</th>
+                    <th class="px-4 py-3">Patient Details</th>
+                    <th class="px-4 py-3">Investigations & Tubes</th>
+                    <th class="px-4 py-3">Billing & Due</th>
+                    <th class="px-4 py-3">Workflow Status</th>
+                    <th class="px-4 py-3 text-right">Workstation Actions</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   ${visible.length ? visible.map(o => {
                     const due = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
                     const testNames = o.testIds.map(id => (lab.tests.find(t => t.id === id) || {}).code || id).join(', ');
+                    const tubes = getTestTubes(lab, o.testIds);
                     return `
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-3">
-                          <div class="font-mono font-semibold text-slate-900">${escapeHtml(o.sampleId)}</div>
-                          <div class="text-xs text-slate-500">${escapeHtml(o.branch)} • ${escapeHtml(o.collectionType)}</div>
+                          <div class="font-mono font-bold text-brand-800">${escapeHtml(o.sampleId)}</div>
+                          <div class="text-[11px] text-slate-500">${escapeHtml(o.branch)} • ${escapeHtml(o.collectionType)}</div>
+                          <div class="text-[10px] text-slate-400">${formatDateTime(o.createdAt)}</div>
                         </td>
                         <td class="px-4 py-3">
-                          <div class="font-medium text-slate-900">${escapeHtml(o.patientName)}</div>
-                          <div class="text-xs text-slate-500">${o.age}Y/${escapeHtml(o.gender)} • ${escapeHtml(o.mobile)}</div>
+                          <div class="font-semibold text-slate-900">${escapeHtml(fullPatientName(o))}</div>
+                          <div class="text-xs text-slate-500">${o.age}Y / ${escapeHtml(o.gender)} • ${escapeHtml(o.mobile)}</div>
                         </td>
                         <td class="px-4 py-3 max-w-xs">
-                          <div class="text-xs font-medium text-slate-700 truncate">${escapeHtml(testNames)}</div>
-                          <div class="text-xs text-slate-400">Ref: ${escapeHtml(o.doctorName)}</div>
+                          <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(testNames)}</div>
+                          <div class="text-[11px] text-slate-400">Ref: ${escapeHtml(o.doctorName)}</div>
+                          <div class="flex flex-wrap gap-1 mt-1">
+                            ${tubes.map(tb => `<span class="text-[10px] px-1.5 py-0.5 rounded font-medium ${tubeBadgeClass(tb)}">${escapeHtml(tb)}</span>`).join('')}
+                          </div>
                         </td>
                         <td class="px-4 py-3">
-                          <div class="font-medium text-slate-900">${formatCurrency(o.netPayable)}</div>
-                          <div class="text-xs ${due > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">${due > 0 ? 'Due: ' + formatCurrency(due) : 'Paid (' + escapeHtml(o.paymentMode) + ')'}</div>
+                          <div class="font-semibold text-slate-900">${formatCurrency(o.netPayable)}</div>
+                          ${due > 0
+                            ? `<button data-open-due="${o.id}" class="text-xs text-rose-600 font-bold hover:bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200 mt-0.5">Due: ${formatCurrency(due)} • Pay</button>`
+                            : `<div class="text-xs text-emerald-600 font-medium">Paid (${escapeHtml(o.paymentMode)})</div>`}
                         </td>
                         <td class="px-4 py-3">
-                          <span class="inline-block px-2.5 py-1 rounded-full text-xs font-medium border ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
+                          <span class="inline-block px-2.5 py-1 rounded-full text-xs font-semibold border ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
+                          ${o.authorizedAt ? `<div class="text-[10px] text-emerald-700 font-semibold mt-0.5">✓ Pathologist Signed</div>` : ''}
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
-                          ${o.status === 'Registered' ? `<button data-collect="${o.id}" class="px-2.5 py-1 text-xs rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium">Collect</button>` : ''}
-                          <button data-enter-result="${o.id}" class="px-2.5 py-1 text-xs rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-medium">Results</button>
-                          <button data-print-bill="${o.id}" class="px-2.5 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Bill</button>
-                          <button data-print-report="${o.id}" class="px-2.5 py-1 text-xs rounded bg-brand-600 hover:bg-brand-700 text-white font-medium">Report</button>
+                          ${o.status === 'Registered' ? `<button data-collect="${o.id}" class="px-2 py-1 text-xs rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">Collect</button>` : ''}
+                          <button data-print-labels="${o.id}" class="px-2 py-1 text-xs rounded bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-semibold" title="Print Sample Vial Barcode Stickers">Vial</button>
+                          <button data-enter-result="${o.id}" class="px-2 py-1 text-xs rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold">Results</button>
+                          <button data-print-bill="${o.id}" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Bill</button>
+                          <button data-print-report="${o.id}" class="px-2 py-1 text-xs rounded bg-brand-600 hover:bg-brand-700 text-white font-semibold">Report</button>
                         </td>
                       </tr>
                     `;
-                  }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No orders match the current filter.</td></tr>`}
+                  }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No patient cases match the current filter.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDueCollection(lab) {
+        const dueOrders = filteredOrders()
+          .filter(o => (Number(o.netPayable || 0) - Number(o.amountPaid || 0)) > 0.01)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        const totalDue = dueOrders.reduce((s, o) => s + Math.max(0, o.netPayable - o.amountPaid), 0);
+
+        return `
+          ${renderBranchFilterBar(lab)}
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-slate-900">Pending Balance / Due Collection Desk</h2>
+                <p class="text-xs text-slate-500">Collect remaining patient balance before releasing signed pathology reports</p>
+              </div>
+              <div class="px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-right">
+                <div class="text-[11px] text-rose-800 font-medium">Total Outstanding Receivable</div>
+                <div class="text-lg font-extrabold text-rose-600">${formatCurrency(totalDue)}</div>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Sample ID</th>
+                    <th class="px-4 py-3">Patient & Mobile</th>
+                    <th class="px-4 py-3">Net Bill</th>
+                    <th class="px-4 py-3">Paid</th>
+                    <th class="px-4 py-3">Balance Due</th>
+                    <th class="px-4 py-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${dueOrders.length ? dueOrders.map(o => {
+                    const due = Math.max(0, o.netPayable - o.amountPaid);
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3 font-mono font-bold text-slate-900">${escapeHtml(o.sampleId)}<div class="text-[11px] font-normal text-slate-500">${escapeHtml(o.branch)}</div></td>
+                        <td class="px-4 py-3">
+                          <div class="font-semibold text-slate-900">${escapeHtml(fullPatientName(o))}</div>
+                          <div class="text-xs text-slate-500">${escapeHtml(o.mobile)} • ${formatDateTime(o.createdAt)}</div>
+                        </td>
+                        <td class="px-4 py-3 font-medium">${formatCurrency(o.netPayable)}</td>
+                        <td class="px-4 py-3 text-emerald-700 font-medium">${formatCurrency(o.amountPaid)}</td>
+                        <td class="px-4 py-3 text-rose-600 font-bold">${formatCurrency(due)}</td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                          <button data-open-due="${o.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Collect Due</button>
+                          <button data-print-bill="${o.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">Receipt</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-emerald-700 font-medium">All bills are fully settled — zero pending dues!</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderMisReport(lab) {
+        const selDate = ui.misDate || '';
+        const allOrders = filteredOrders();
+        const dayOrders = selDate
+          ? allOrders.filter(o => new Date(o.createdAt).toISOString().slice(0, 10) === selDate)
+          : allOrders;
+        const dayExpenses = selDate
+          ? lab.expenses.filter(e => e.date === selDate)
+          : lab.expenses;
+
+        const gross = dayOrders.reduce((s, o) => s + Number(o.subtotal || 0), 0);
+        const net = dayOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+        const discount = Math.max(0, gross - net);
+        const collected = dayOrders.reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+        const due = dayOrders.reduce((s, o) => s + Math.max(0, Number(o.netPayable || 0) - Number(o.amountPaid || 0)), 0);
+        const cash = dayOrders.filter(o => o.paymentMode === 'Cash').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+        const upi = dayOrders.filter(o => o.paymentMode === 'UPI').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+        const card = dayOrders.filter(o => o.paymentMode === 'Card').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+        const totalExp = dayExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+        const netCashInHand = cash - totalExp;
+
+        return `
+          ${renderBranchFilterBar(lab)}
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-bold text-slate-900">Daily Collection & MIS Cash Register</h2>
+              <p class="text-xs text-slate-500">Day-end pathology counter closing sheet with Cash / UPI / Card & Expense reconciliation</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input id="mis-date-input" type="date" value="${escapeHtml(selDate)}" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white" />
+              <button id="btn-mis-today" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Today</button>
+              <button id="btn-mis-all" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">All Dates</button>
+              <button id="btn-print-mis" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print Day-End MIS</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
+            ${kpiCard('Cases / Net Billed', formatCurrency(net), `${dayOrders.length} patients (Disc: ${formatCurrency(discount)})`, 'text-slate-900')}
+            ${kpiCard('Cash Collected', formatCurrency(cash), 'Counter cash receipts', 'text-emerald-700')}
+            ${kpiCard('UPI + Card', formatCurrency(upi + card), `UPI ${formatCurrency(upi)} • Card ${formatCurrency(card)}`, 'text-blue-700')}
+            ${kpiCard('Pending Dues', formatCurrency(due), 'Unpaid balance', 'text-rose-600')}
+            ${kpiCard('Net Cash in Hand', formatCurrency(netCashInHand), `Expenses: -${formatCurrency(totalExp)}`, netCashInHand >= 0 ? 'text-brand-700' : 'text-rose-600')}
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="font-semibold text-slate-900">Patient-Wise Collection Register (${dayOrders.length} entries)</h3>
+              <span class="text-xs text-slate-500">Total Collected: <b>${formatCurrency(collected)}</b></span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2.5">Sample ID</th>
+                    <th class="px-4 py-2.5">Patient & Ref. Doc</th>
+                    <th class="px-4 py-2.5">Branch</th>
+                    <th class="px-4 py-2.5 text-right">Net Bill</th>
+                    <th class="px-4 py-2.5 text-right">Paid</th>
+                    <th class="px-4 py-2.5 text-right">Due</th>
+                    <th class="px-4 py-2.5">Mode</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${dayOrders.length ? dayOrders.slice().sort((a, b) => b.createdAt - a.createdAt).map(o => {
+                    const oDue = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
+                    return `
+                      <tr>
+                        <td class="px-4 py-2.5 font-mono text-xs font-bold">${escapeHtml(o.sampleId)}</td>
+                        <td class="px-4 py-2.5">
+                          <div class="font-medium text-slate-900">${escapeHtml(fullPatientName(o))}</div>
+                          <div class="text-xs text-slate-400">Ref: ${escapeHtml(o.doctorName)}</div>
+                        </td>
+                        <td class="px-4 py-2.5 text-xs text-slate-600">${escapeHtml(o.branch)}</td>
+                        <td class="px-4 py-2.5 text-right font-medium">${formatCurrency(o.netPayable)}</td>
+                        <td class="px-4 py-2.5 text-right text-emerald-700 font-semibold">${formatCurrency(o.amountPaid)}</td>
+                        <td class="px-4 py-2.5 text-right ${oDue > 0 ? 'text-rose-600 font-bold' : 'text-slate-400'}">${formatCurrency(oDue)}</td>
+                        <td class="px-4 py-2.5 text-xs font-medium">${escapeHtml(o.paymentMode)}</td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">No billing entries for this date filter.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -1141,57 +1606,66 @@
         const returningMatch = ui.reg.mobile.replace(/\D/g, '').length === 10
           ? lab.patients.find(p => p.mobile === ui.reg.mobile.replace(/\D/g, ''))
           : null;
+        const neededTubes = getTubeTestGroups(lab, ui.reg.selectedTests);
 
         return `
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div class="lg:col-span-2 space-y-5">
               <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <div class="flex items-center justify-between mb-4">
-                  <h2 class="font-semibold text-slate-900">1. Patient & Collection Details</h2>
-                  ${returningMatch ? `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">Returning Patient Auto-Filled</span>` : ''}
+                  <div>
+                    <h2 class="font-bold text-slate-900">1. Patient Demographics & Accession</h2>
+                    <p class="text-xs text-slate-500">Enter 10-digit mobile to auto-fill returning patient record</p>
+                  </div>
+                  ${returningMatch ? `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Returning Patient Found</span>` : ''}
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">10-Digit Mobile Number *</label>
-                    <input id="reg-mobile" type="tel" maxlength="10" value="${escapeHtml(ui.reg.mobile)}" placeholder="e.g. 9876543210" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">10-Digit Mobile Number *</label>
+                    <input id="reg-mobile" type="tel" maxlength="10" value="${escapeHtml(ui.reg.mobile)}" placeholder="e.g. 9876543210" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:outline-none" />
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Patient Full Name *</label>
-                    <input id="reg-name" type="text" value="${escapeHtml(ui.reg.name)}" placeholder="Full Name" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Title & Patient Full Name *</label>
+                    <div class="flex gap-1.5">
+                      <select id="reg-title" class="w-20 border border-slate-300 rounded-lg px-2 py-2 text-sm bg-white font-medium">
+                        ${['Mr.', 'Mrs.', 'Ms.', 'Master', 'Baby', 'Dr.'].map(tt => `<option value="${tt}" ${ui.reg.title === tt ? 'selected' : ''}>${tt}</option>`).join('')}
+                      </select>
+                      <input id="reg-name" type="text" value="${escapeHtml(ui.reg.name)}" placeholder="Full Name" class="flex-1 min-w-0 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:outline-none" />
+                    </div>
                   </div>
                   <div class="grid grid-cols-2 gap-2">
                     <div>
-                      <label class="block text-xs font-medium text-slate-600 mb-1">Age (Years) *</label>
-                      <input id="reg-age" type="number" min="0" max="120" value="${escapeHtml(ui.reg.age)}" placeholder="35" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Age (Years) *</label>
+                      <input id="reg-age" type="number" min="0" max="120" value="${escapeHtml(ui.reg.age)}" placeholder="35" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:outline-none" />
                     </div>
                     <div>
-                      <label class="block text-xs font-medium text-slate-600 mb-1">Gender</label>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Gender</label>
                       <select id="reg-gender" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                         ${['Male', 'Female', 'Other'].map(g => `<option value="${g}" ${ui.reg.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
                       </select>
                     </div>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Referring Doctor</label>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Referring Doctor</label>
                     <div class="flex gap-2">
                       <select id="reg-doctor" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                         ${lab.doctors.map(d => `<option value="${d.id}" ${ui.reg.doctorId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
                       </select>
-                      <button id="btn-quick-add-doc" type="button" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50 whitespace-nowrap">+ Doc</button>
+                      <button id="btn-quick-add-doc" type="button" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50 whitespace-nowrap">+ Doc</button>
                     </div>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Collection Center / Branch</label>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Collection Center / Branch</label>
                     <select id="reg-branch" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
                       ${lab.settings.branches.map(b => `<option value="${escapeHtml(b)}" ${ui.reg.branch === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')}
                     </select>
                   </div>
                   <div>
-                    <label class="block text-xs font-medium text-slate-600 mb-1">Collection Type</label>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Collection Type</label>
                     <div class="grid grid-cols-2 gap-2">
                       ${['Walk-in', 'Home Collection'].map(ct => `
-                        <button type="button" data-col-type="${ct}" class="py-2 px-3 rounded-lg text-xs font-medium border ${ui.reg.collectionType === ct ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300'}">${ct}</button>
+                        <button type="button" data-col-type="${ct}" class="py-2 px-3 rounded-lg text-xs font-semibold border ${ui.reg.collectionType === ct ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300'}">${ct}</button>
                       `).join('')}
                     </div>
                   </div>
@@ -1200,9 +1674,18 @@
 
               <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <h2 class="font-semibold text-slate-900">2. Select Tests & Health Packages</h2>
+                  <h2 class="font-bold text-slate-900">2. Select Investigations & Health Packages</h2>
                   <input id="reg-test-search" type="text" value="${escapeHtml(ui.reg.testSearch)}" placeholder="Search CBC, LFT, Thyroid, Package..." class="w-full sm:w-64 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
                 </div>
+
+                <div class="flex items-center gap-1.5 flex-wrap mb-3 pb-3 border-b border-slate-100">
+                  <span class="text-[11px] font-semibold uppercase text-slate-400">Quick Pick:</span>
+                  ${lab.tests.slice(0, 8).map(t => {
+                    const active = ui.reg.selectedTests.includes(t.id);
+                    return `<button type="button" data-toggle-test="${t.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${escapeHtml(t.code)} • ${formatCurrency(t.price)}</button>`;
+                  }).join('')}
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1">
                   ${testsFiltered.map(t => {
                     const checked = ui.reg.selectedTests.includes(t.id);
@@ -1224,13 +1707,22 @@
             </div>
 
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit sticky top-28">
-              <h2 class="font-semibold text-slate-900 mb-4">3. Billing Summary</h2>
-              <div class="space-y-2 text-sm mb-4 max-h-40 overflow-y-auto">
+              <h2 class="font-bold text-slate-900 mb-3">3. Counter Billing & Vials</h2>
+              <div class="space-y-2 text-sm mb-3 max-h-40 overflow-y-auto">
                 ${ui.reg.selectedTests.length ? ui.reg.selectedTests.map(id => {
                   const t = lab.tests.find(x => x.id === id);
-                  return t ? `<div class="flex justify-between text-slate-700"><span>${escapeHtml(t.name)}</span><span class="font-medium">${formatCurrency(t.price)}</span></div>` : '';
-                }).join('') : `<div class="text-slate-400 text-xs">Select at least one test or package.</div>`}
+                  return t ? `<div class="flex justify-between text-slate-700"><span class="truncate pr-1">${escapeHtml(t.name)}</span><span class="font-semibold shrink-0">${formatCurrency(t.price)}</span></div>` : '';
+                }).join('') : `<div class="text-slate-400 text-xs">Select tests from quick pick or list.</div>`}
               </div>
+
+              ${neededTubes.length ? `
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 mb-3">
+                  <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Required Sample Vials (${neededTubes.length})</div>
+                  <div class="flex flex-wrap gap-1">
+                    ${neededTubes.map(g => `<span class="text-[11px] px-2 py-0.5 rounded font-semibold ${tubeBadgeClass(g.tube)}">${escapeHtml(g.tube)} (${g.codes.length})</span>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
 
               <div class="border-t border-slate-200 pt-3 space-y-3 text-sm">
                 <div class="flex justify-between">
@@ -1252,25 +1744,25 @@
                   <span class="text-brand-700">${formatCurrency(totals.netPayable)}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-slate-600">Amount Paid</span>
-                  <input id="reg-paid" type="number" min="0" value="${ui.reg.amountPaid === '' ? totals.netPayable : escapeHtml(ui.reg.amountPaid)}" class="w-28 border border-slate-300 rounded px-2 py-1 text-right text-sm font-medium" />
+                  <span class="text-slate-600">Amount Received</span>
+                  <input id="reg-paid" type="number" min="0" value="${ui.reg.amountPaid === '' ? totals.netPayable : escapeHtml(ui.reg.amountPaid)}" class="w-28 border border-slate-300 rounded px-2 py-1 text-right text-sm font-semibold" />
                 </div>
                 <div class="flex justify-between">
                   <span class="text-slate-600">Balance Due</span>
-                  <span class="font-semibold ${totals.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatCurrency(totals.balance)}</span>
+                  <span class="font-bold ${totals.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatCurrency(totals.balance)}</span>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-600 mb-1">Payment Mode</label>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
                   <div class="grid grid-cols-3 gap-2">
                     ${['Cash', 'UPI', 'Card'].map(pm => `
-                      <button type="button" data-pay-mode="${pm}" class="py-1.5 rounded-lg text-xs font-medium border ${ui.reg.paymentMode === pm ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">${pm}</button>
+                      <button type="button" data-pay-mode="${pm}" class="py-1.5 rounded-lg text-xs font-semibold border ${ui.reg.paymentMode === pm ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">${pm}</button>
                     `).join('')}
                   </div>
                 </div>
               </div>
 
-              <button id="btn-submit-order" type="button" class="w-full mt-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm">
-                Save Order & Generate Receipt
+              <button id="btn-submit-order" type="button" class="w-full mt-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm">
+                Save Bill & Print Receipt / Labels
               </button>
             </div>
           </div>
@@ -1293,7 +1785,7 @@
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             ${orders.length ? orders.map(o => {
-              const tubes = getTestTubes(lab, o.testIds);
+              const tubes = getTubeTestGroups(lab, o.testIds);
               const idx = STATUS_FLOW.indexOf(o.status);
               const nextStatus = idx >= 0 && idx < STATUS_FLOW.length - 1 ? STATUS_FLOW[idx + 1] : null;
               return `
@@ -1301,17 +1793,17 @@
                   <div>
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <span class="font-mono text-sm font-bold text-slate-900">${escapeHtml(o.sampleId)}</span>
+                        <span class="font-mono text-sm font-bold text-brand-800">${escapeHtml(o.sampleId)}</span>
                         <div class="text-xs text-slate-500">${escapeHtml(o.branch)} • ${escapeHtml(o.collectionType)}</div>
                       </div>
-                      <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
                     </div>
                     <div class="mt-3">
-                      <div class="font-semibold text-slate-900">${escapeHtml(o.patientName)} <span class="text-xs font-normal text-slate-500">(${o.age}Y/${escapeHtml(o.gender)})</span></div>
-                      <div class="text-xs text-slate-500">Mobile: ${escapeHtml(o.mobile)}</div>
+                      <div class="font-semibold text-slate-900">${escapeHtml(fullPatientName(o))} <span class="text-xs font-normal text-slate-500">(${o.age}Y/${escapeHtml(o.gender)})</span></div>
+                      <div class="text-xs text-slate-500">Mobile: ${escapeHtml(o.mobile)} • Ref: ${escapeHtml(o.doctorName)}</div>
                     </div>
                     <div class="mt-2.5 flex flex-wrap gap-1.5">
-                      ${tubes.map(t => `<span class="text-[11px] font-medium px-2 py-0.5 rounded ${tubeBadgeClass(t)}">${escapeHtml(t)}</span>`).join('')}
+                      ${tubes.map(g => `<span class="text-[11px] font-semibold px-2 py-0.5 rounded ${tubeBadgeClass(g.tube)}">${escapeHtml(g.tube)}: ${escapeHtml(g.codes.join(', '))}</span>`).join('')}
                     </div>
                     <div class="mt-3 pt-2 border-t border-slate-100 space-y-1">
                       ${(o.statusLog || []).slice(-2).map(log => `
@@ -1322,9 +1814,10 @@
                       `).join('')}
                     </div>
                   </div>
-                  <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    ${nextStatus ? `<button data-advance-order="${o.id}" class="flex-1 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Mark: ${nextStatus}</button>` : ''}
-                    <button data-enter-result="${o.id}" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">Results</button>
+                  <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100 flex-wrap">
+                    ${nextStatus ? `<button data-advance-order="${o.id}" class="flex-1 py-2 px-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Mark: ${nextStatus}</button>` : ''}
+                    <button data-print-labels="${o.id}" class="px-2.5 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-semibold">Vial Barcode</button>
+                    <button data-enter-result="${o.id}" class="px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">Results</button>
                   </div>
                 </div>
               `;
@@ -1334,81 +1827,117 @@
       }
 
       function renderResultEntry(lab) {
-        const orders = lab.orders.slice().sort((a, b) => b.createdAt - a.createdAt);
-        const order = orders.find(o => o.id === ui.selectedOrderId) || orders[0];
-        if (!order) {
-          return `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">No patient orders yet. Register a patient first.</div>`;
+        const allOrders = filteredOrders().slice().sort((a, b) => b.createdAt - a.createdAt);
+        if (!allOrders.length) {
+          return `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">No patient orders yet. Press F2 to register a patient first.</div>`;
         }
+        const rq = (ui.resultSearch || '').trim().toLowerCase();
+        const worklist = allOrders.filter(o => !rq || o.sampleId.toLowerCase().includes(rq) || fullPatientName(o).toLowerCase().includes(rq) || o.mobile.includes(rq));
+        const order = allOrders.find(o => o.id === ui.selectedOrderId) || worklist[0] || allOrders[0];
         ui.selectedOrderId = order.id;
 
         return `
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3 flex-wrap">
-              <label class="text-xs font-semibold text-slate-500 uppercase">Select Order:</label>
-              <select id="result-order-select" class="border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium bg-white">
-                ${orders.map(o => `<option value="${o.id}" ${o.id === order.id ? 'selected' : ''}>${escapeHtml(o.sampleId)} — ${escapeHtml(o.patientName)} (${escapeHtml(o.branch)})</option>`).join('')}
-              </select>
-              <span class="text-xs text-slate-500">${order.age}Y / ${escapeHtml(order.gender)} • Ref: ${escapeHtml(order.doctorName)}</span>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <!-- Left Pane: Clinical Worklist -->
+            <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-fit">
+              <div class="p-3 border-b border-slate-200 bg-slate-50 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Lab Worklist (${worklist.length})</span>
+                  <span class="text-[11px] text-slate-500">Click patient</span>
+                </div>
+                <input id="res-worklist-search" type="text" value="${escapeHtml(ui.resultSearch || '')}" placeholder="Filter Sample ID or Name..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+              </div>
+              <div class="divide-y divide-slate-100 max-h-96 overflow-y-auto scrollbar-thin">
+                ${worklist.map(o => {
+                  const sel = o.id === order.id;
+                  return `
+                    <button data-select-res-order="${o.id}" class="w-full text-left p-3 transition-colors ${sel ? 'bg-brand-50 border-l-4 border-brand-600' : 'hover:bg-slate-50'}">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-xs font-bold text-slate-900">${escapeHtml(o.sampleId)}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full border font-semibold ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span>
+                      </div>
+                      <div class="text-sm font-semibold text-slate-900 mt-0.5 truncate">${escapeHtml(fullPatientName(o))}</div>
+                      <div class="text-[11px] text-slate-500">${o.age}Y/${escapeHtml(o.gender)} • ${o.testIds.length} test(s) ${o.authorizedAt ? '• ✓ Signed' : ''}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button id="btn-save-results" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">Save Results & Mark Ready</button>
-              <button data-print-report="${order.id}" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Preview A4 Report</button>
-            </div>
-          </div>
 
-          <div class="space-y-4">
-            ${order.testIds.map(tid => {
-              const test = lab.tests.find(x => x.id === tid);
-              if (!test) return '';
-              const existing = (order.results && order.results[tid]) || { values: {}, notes: '' };
-              const computed = runAutoCalculations(test.code, existing.values || {}, ui.resultOverrides[tid]);
-              return `
-                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                    <div>
-                      <h3 class="font-semibold text-slate-900">${escapeHtml(test.name)}</h3>
-                      <p class="text-xs text-slate-500">${escapeHtml(test.category)} • ${escapeHtml(test.tube)}</p>
+            <!-- Right Pane: Parameter Entry & Pathologist Sign-Off -->
+            <div class="lg:col-span-8 space-y-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono text-sm font-bold text-brand-800">${escapeHtml(order.sampleId)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-xs font-semibold border ${statusBadgeClass(order.status)}">${escapeHtml(order.status)}</span>
+                      ${order.authorizedAt ? `<span class="auth-stamp">✓ Authorized • ${formatDateTime(order.authorizedAt)}</span>` : ''}
                     </div>
-                    ${['LFT', 'LIPID', 'CBC'].includes(test.code) ? `<span class="text-xs px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200">Auto-Calc Active</span>` : ''}
+                    <h2 class="text-base font-bold text-slate-900 mt-1">${escapeHtml(fullPatientName(order))} <span class="text-xs font-normal text-slate-500">(${order.age} Yrs / ${escapeHtml(order.gender)} • Mob: ${escapeHtml(order.mobile)})</span></h2>
+                    <div class="text-xs text-slate-500">Ref. By: <b>${escapeHtml(order.doctorName)}</b> • Center: ${escapeHtml(order.branch)}</div>
                   </div>
-                  <div class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                      <thead class="text-xs text-slate-500 uppercase bg-slate-50/50 border-b border-slate-100">
-                        <tr>
-                          <th class="px-4 py-2 text-left">Parameter</th>
-                          <th class="px-4 py-2 text-left">Observed Value</th>
-                          <th class="px-4 py-2 text-left">Flag</th>
-                          <th class="px-4 py-2 text-left">Unit</th>
-                          <th class="px-4 py-2 text-left">Reference Range (${escapeHtml(order.gender)})</th>
-                        </tr>
-                      </thead>
-                      <tbody class="divide-y divide-slate-100">
-                        ${test.params.map(p => {
-                          const val = computed[p.key] !== undefined ? computed[p.key] : '';
-                          const fl = evaluateFlag(p, val, order.gender);
-                          return `
-                            <tr>
-                              <td class="px-4 py-2.5 font-medium text-slate-800">${escapeHtml(p.name)}</td>
-                              <td class="px-4 py-2.5">
-                                <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Enter value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1.5 text-sm ${fl.cls}" />
-                              </td>
-                              <td class="px-4 py-2.5">
-                                ${fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">—</span>'}
-                              </td>
-                              <td class="px-4 py-2.5 text-slate-600">${escapeHtml(p.unit)}</td>
-                              <td class="px-4 py-2.5 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
-                            </tr>
-                          `;
-                        }).join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div class="p-3 bg-slate-50 border-t border-slate-100">
-                    <input data-res-note="${tid}" type="text" value="${escapeHtml(existing.notes || '')}" placeholder="Technician / Pathologist interpretation notes for ${escapeHtml(test.code)}..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white" />
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <button id="btn-save-draft" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Save Draft</button>
+                    <button id="btn-save-results" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Verify & Authorize Report</button>
+                    <button data-print-report="${order.id}" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print A4 Report</button>
                   </div>
                 </div>
-              `;
-            }).join('')}
+              </div>
+
+              ${order.testIds.map(tid => {
+                const test = lab.tests.find(x => x.id === tid);
+                if (!test) return '';
+                const existing = (order.results && order.results[tid]) || { values: {}, notes: '' };
+                const computed = runAutoCalculations(test.code, existing.values || {}, ui.resultOverrides[tid]);
+                return `
+                  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                      <div>
+                        <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(test.name)}</h3>
+                        <p class="text-[11px] text-slate-500">${escapeHtml(test.category)} • Sample: ${escapeHtml(test.tube)}</p>
+                      </div>
+                      ${['LFT', 'LIPID', 'CBC'].includes(test.code) ? `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 font-semibold">Auto-Calc ON</span>` : ''}
+                    </div>
+                    <div class="overflow-x-auto">
+                      <table class="w-full text-sm">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-50/50 border-b border-slate-100">
+                          <tr>
+                            <th class="px-4 py-2 text-left">Parameter</th>
+                            <th class="px-4 py-2 text-left">Observed Value</th>
+                            <th class="px-4 py-2 text-left">Flag</th>
+                            <th class="px-4 py-2 text-left">Unit</th>
+                            <th class="px-4 py-2 text-left">Ref. Range (${escapeHtml(order.gender)})</th>
+                          </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                          ${test.params.map(p => {
+                            const val = computed[p.key] !== undefined ? computed[p.key] : '';
+                            const fl = evaluateFlag(p, val, order.gender);
+                            return `
+                              <tr class="${fl.flag ? 'bg-rose-50/50' : ''}">
+                                <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(p.name)}</td>
+                                <td class="px-4 py-2">
+                                  <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}" />
+                                </td>
+                                <td class="px-4 py-2">
+                                  ${fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>'}
+                                </td>
+                                <td class="px-4 py-2 text-xs text-slate-600">${escapeHtml(p.unit)}</td>
+                                <td class="px-4 py-2 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
+                              </tr>
+                            `;
+                          }).join('')}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="p-3 bg-slate-50 border-t border-slate-100">
+                      <input data-res-note="${tid}" type="text" value="${escapeHtml(existing.notes || '')}" placeholder="Clinical / Pathologist interpretation notes for ${escapeHtml(test.code)}..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white" />
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
           </div>
         `;
       }
@@ -1681,6 +2210,342 @@
         `;
       }
 
+      function renderAdminPanel(lab) {
+        if (db.adminPin && !ui.adminUnlocked) {
+          return `
+            <div class="max-w-md mx-auto bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+              <div class="text-center">
+                <span class="text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">ADMIN LOCKED</span>
+                <h2 class="text-lg font-bold text-slate-900 mt-2">Enter Admin Panel PIN</h2>
+                <p class="text-xs text-slate-500 mt-1">Unlock full editing access for modules, prices, orders, patients, doctors, and stock.</p>
+              </div>
+              <form id="form-unlock-admin" class="space-y-3">
+                <input name="pin" type="password" inputmode="numeric" required placeholder="Enter PIN" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-center text-base font-bold" />
+                <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Unlock Admin Panel</button>
+              </form>
+            </div>
+          `;
+        }
+
+        const sections = [
+          { id: 'modules', label: 'Features, Labs & PIN' },
+          { id: 'orders', label: `Orders (${lab.orders.length})` },
+          { id: 'patients', label: `Patients (${lab.patients.length})` },
+          { id: 'tests', label: `Tests & Ranges (${lab.tests.length})` },
+          { id: 'doctors', label: `Doctors (${lab.doctors.length})` },
+          { id: 'stock', label: `Stock & Cash` }
+        ];
+        const q = (ui.adminSearch || '').trim().toLowerCase();
+
+        let bodyHtml = '';
+        if (ui.adminTab === 'modules') {
+          const f = lab.settings.features || {};
+          const toggleList = [
+            { k: 'dashboard', label: 'Accession Desk & KPIs' },
+            { k: 'register', label: 'Patient Registration & Billing' },
+            { k: 'dues', label: 'Due Collection Desk' },
+            { k: 'samples', label: 'Phlebotomy & Sample Vials' },
+            { k: 'results', label: 'Result Entry Workbench' },
+            { k: 'mis', label: 'Daily Collection & MIS Cash Register' },
+            { k: 'doctors', label: 'Doctor Referrals & Commission' },
+            { k: 'ops', label: 'Test Master, Inventory & Cashbook' },
+            { k: 'settings', label: 'Settings & JSON Backup Tab' }
+          ];
+          bodyHtml = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div>
+                  <h3 class="font-semibold text-slate-900">Enable / Disable App Features</h3>
+                  <p class="text-xs text-slate-500">Turn individual navigation tabs ON or OFF for this lab's staff screens.</p>
+                </div>
+                <div class="space-y-2">
+                  ${toggleList.map(item => `
+                    <label class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 cursor-pointer hover:bg-slate-50 text-sm">
+                      <span class="font-medium text-slate-800">${item.label}</span>
+                      <input type="checkbox" data-admin-feature="${item.k}" ${f[item.k] !== false ? 'checked' : ''} class="accent-brand-600" />
+                    </label>
+                  `).join('')}
+                </div>
+                <div class="pt-3 border-t border-slate-200">
+                  <h4 class="font-semibold text-slate-900 text-sm mb-2">Sample ID & Default Report Config</h4>
+                  <form id="form-admin-id-config" class="space-y-2.5 text-sm">
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="block text-xs text-slate-500 mb-1">Sample ID Prefix</label>
+                        <input name="samplePrefix" value="${escapeHtml(lab.settings.samplePrefix || 'LAB')}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                      </div>
+                      <div>
+                        <label class="block text-xs text-slate-500 mb-1">Next Counter #</label>
+                        <input name="nextSampleSeq" type="number" min="1" value="${Number(lab.settings.nextSampleSeq || 1001)}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                      </div>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                      <input name="defaultLetterhead" type="checkbox" ${lab.settings.defaultLetterhead !== false ? 'checked' : ''} class="accent-brand-600" />
+                      Include Lab Letterhead Header by Default in A4 Reports
+                    </label>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Save ID & Report Defaults</button>
+                  </form>
+                </div>
+              </div>
+
+              <div class="space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                  <h3 class="font-semibold text-slate-900">Manage All Labs (${db.labs.length})</h3>
+                  <div class="space-y-2">
+                    ${db.labs.map(l => `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border ${l.id === lab.id ? 'border-brand-600 bg-brand-50/40' : 'border-slate-200'}">
+                        <div>
+                          <div class="text-sm font-semibold text-slate-900">${escapeHtml(l.settings.labName)} ${l.id === lab.id ? '<span class="text-xs text-brand-700">(Active)</span>' : ''}</div>
+                          <div class="text-xs text-slate-500">${l.settings.branches.length} branch(es) • ${l.orders.length} order(s)</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <button data-admin-rename-lab="${l.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Rename</button>
+                          ${db.labs.length > 1 ? `<button data-admin-del-lab="${l.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs hover:bg-rose-100">Delete</button>` : ''}
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-semibold text-slate-900">Admin Panel PIN Protection</h3>
+                    ${db.adminPin ? `<button id="btn-lock-admin-now" class="px-2.5 py-1 rounded bg-slate-900 text-white text-xs">Lock Now</button>` : ''}
+                  </div>
+                  <p class="text-xs text-slate-500">Leave blank to disable PIN lock, or enter a 4-6 digit PIN to restrict staff from editing master prices & deleting records.</p>
+                  <form id="form-admin-pin" class="flex gap-2">
+                    <input name="pin" type="password" inputmode="numeric" value="${escapeHtml(db.adminPin || '')}" placeholder="e.g. 1234 (blank = off)" class="flex-1 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Save PIN</button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (ui.adminTab === 'orders') {
+          const list = lab.orders.filter(o =>
+            !q || o.sampleId.toLowerCase().includes(q) || o.patientName.toLowerCase().includes(q) || o.mobile.includes(q) || (o.branch || '').toLowerCase().includes(q)
+          ).slice().sort((a, b) => b.createdAt - a.createdAt);
+          bodyHtml = `
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                  <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-3">Sample ID</th>
+                      <th class="px-4 py-3">Patient & Branch</th>
+                      <th class="px-4 py-3">Billing</th>
+                      <th class="px-4 py-3">Status</th>
+                      <th class="px-4 py-3 text-right">Admin Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${list.length ? list.map(o => {
+                      const due = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
+                      return `
+                        <tr>
+                          <td class="px-4 py-3 font-mono font-semibold">${escapeHtml(o.sampleId)}</td>
+                          <td class="px-4 py-3">
+                            <div class="font-medium text-slate-900">${escapeHtml(o.patientName)} (${o.age}Y/${escapeHtml(o.gender)})</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(o.mobile)} • ${escapeHtml(o.branch)} • ${escapeHtml(o.doctorName)}</div>
+                          </td>
+                          <td class="px-4 py-3 text-xs">
+                            <div>Net: <b>${formatCurrency(o.netPayable)}</b> | Paid: <b>${formatCurrency(o.amountPaid)}</b></div>
+                            <div class="${due > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">${due > 0 ? 'Due: ' + formatCurrency(due) : 'Settled'} (${escapeHtml(o.paymentMode)})</div>
+                          </td>
+                          <td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full border ${statusBadgeClass(o.status)}">${escapeHtml(o.status)}</span></td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                            <button data-admin-edit-order="${o.id}" class="px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Edit</button>
+                            <button data-enter-result="${o.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Results</button>
+                            <button data-admin-del-order="${o.id}" class="px-2.5 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs">Delete</button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('') : `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">No orders found.</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        } else if (ui.adminTab === 'patients') {
+          const list = lab.patients.filter(p => !q || p.name.toLowerCase().includes(q) || p.mobile.includes(q));
+          bodyHtml = `
+            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="font-semibold text-slate-900">Patients Directory (${list.length})</h3>
+                <button id="btn-admin-add-patient" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ Add Patient</button>
+              </div>
+              <div class="space-y-2">
+                ${list.length ? list.map(p => `
+                  <div class="flex items-center justify-between gap-2 p-3 rounded-lg border border-slate-200">
+                    <div>
+                      <div class="font-semibold text-slate-900 text-sm">${escapeHtml(p.name)}</div>
+                      <div class="text-xs text-slate-500">${p.age}Y / ${escapeHtml(p.gender)} • Mobile: ${escapeHtml(p.mobile)}</div>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button data-admin-edit-patient="${p.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Edit</button>
+                      <button data-admin-del-patient="${p.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs hover:bg-rose-100">Delete</button>
+                    </div>
+                  </div>
+                `).join('') : `<div class="text-center text-slate-400 text-sm py-6">No patients found.</div>`}
+              </div>
+            </div>
+          `;
+        } else if (ui.adminTab === 'tests') {
+          const list = lab.tests.filter(t => !q || t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q) || t.category.toLowerCase().includes(q));
+          const editingTest = lab.tests.find(t => t.id === ui.adminEditingTestId) || null;
+          bodyHtml = `
+            <div class="space-y-4">
+              ${editingTest ? `
+                <div class="bg-white rounded-xl border border-brand-600 p-5 shadow-sm space-y-4">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900">Editing Test & Normal Ranges: ${escapeHtml(editingTest.name)}</h3>
+                    <button id="btn-close-test-editor" class="px-3 py-1 rounded border border-slate-300 text-xs">Done</button>
+                  </div>
+                  <form id="form-admin-edit-test" data-test-id="${editingTest.id}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-sm">
+                    <input name="code" value="${escapeHtml(editingTest.code)}" required placeholder="Code" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+                    <input name="name" value="${escapeHtml(editingTest.name)}" required placeholder="Test Name" class="border border-slate-300 rounded-lg px-3 py-1.5 lg:col-span-2" />
+                    <input name="tube" value="${escapeHtml(editingTest.tube)}" placeholder="Tube" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+                    <input name="price" type="number" min="0" value="${editingTest.price}" required placeholder="Price ₹" class="border border-slate-300 rounded-lg px-3 py-1.5" />
+                    <input name="category" value="${escapeHtml(editingTest.category)}" placeholder="Category" class="border border-slate-300 rounded-lg px-3 py-1.5 sm:col-span-2" />
+                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Save Test Info</button>
+                  </form>
+                  <div class="border-t border-slate-200 pt-3 space-y-2">
+                    <div class="text-xs font-semibold uppercase text-slate-500">Parameters & Reference Intervals (${editingTest.params.length})</div>
+                    ${editingTest.params.map((p, idx) => `
+                      <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                        <div>
+                          <b>${escapeHtml(p.name)}</b> (${escapeHtml(p.unit || '-')}) • M: ${p.textNormal ? escapeHtml(p.textNormal) : `${p.minM ?? '-'}–${p.maxM ?? '-'}`} • F: ${p.textNormal ? escapeHtml(p.textNormal) : `${p.minF ?? p.minM ?? '-'}–${p.maxF ?? p.maxM ?? '-'}`}
+                        </div>
+                        <button data-admin-del-param="${editingTest.id}:${idx}" class="px-2 py-0.5 rounded bg-rose-50 text-rose-600 hover:bg-rose-100">Remove</button>
+                      </div>
+                    `).join('')}
+                    <form id="form-admin-add-param" data-test-id="${editingTest.id}" class="grid grid-cols-2 sm:grid-cols-6 gap-2 pt-2 text-xs">
+                      <input name="name" required placeholder="Parameter Name" class="border border-slate-300 rounded px-2 py-1.5 sm:col-span-2" />
+                      <input name="unit" placeholder="Unit (mg/dL)" class="border border-slate-300 rounded px-2 py-1.5" />
+                      <input name="minM" type="number" step="any" placeholder="Min (M)" class="border border-slate-300 rounded px-2 py-1.5" />
+                      <input name="maxM" type="number" step="any" placeholder="Max (M)" class="border border-slate-300 rounded px-2 py-1.5" />
+                      <button type="submit" class="px-3 py-1.5 rounded bg-slate-900 text-white font-semibold">+ Add Param</button>
+                    </form>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-semibold text-slate-900">All Tests & Packages (${list.length})</h3>
+                  <button id="btn-add-test-modal" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ New Test</button>
+                </div>
+                <div class="space-y-2">
+                  ${list.map(t => `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-lg border border-slate-200">
+                      <div>
+                        <div class="font-semibold text-slate-900 text-sm"><span class="font-mono text-xs">${escapeHtml(t.code)}</span> — ${escapeHtml(t.name)}</div>
+                        <div class="text-xs text-slate-500">${formatCurrency(t.price)} • ${escapeHtml(t.tube)} • ${escapeHtml(t.category)} • ${t.params.length} parameters</div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button data-admin-open-test="${t.id}" class="px-2.5 py-1 rounded bg-brand-50 text-brand-800 border border-brand-200 text-xs font-semibold">Edit Test & Ranges</button>
+                        <button data-del-test="${t.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs">Delete</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (ui.adminTab === 'doctors') {
+          const list = lab.doctors.filter(d => !q || d.name.toLowerCase().includes(q) || (d.clinic || '').toLowerCase().includes(q));
+          bodyHtml = `
+            <div class="space-y-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 class="font-semibold text-slate-900">Edit Referring Doctors & Commission Rates</h3>
+                <div class="space-y-2">
+                  ${list.map(d => `
+                    <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border border-slate-200">
+                      <div>
+                        <div class="font-semibold text-slate-900 text-sm">${escapeHtml(d.name)}</div>
+                        <div class="text-xs text-slate-500">${escapeHtml(d.degree)} • ${escapeHtml(d.clinic)} • Rate: ${d.commissionType === 'percent' ? d.commissionValue + '%' : formatCurrency(d.commissionValue) + '/case'}</div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button data-admin-edit-doc="${d.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Edit</button>
+                        ${d.id !== 'd_self' ? `<button data-del-doc="${d.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs">Delete</button>` : ''}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-2">
+                <h3 class="font-semibold text-slate-900">Commission Settlements (${lab.settlements.length})</h3>
+                ${lab.settlements.length ? lab.settlements.map(s => {
+                  const doc = lab.doctors.find(d => d.id === s.doctorId);
+                  return `
+                    <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 text-sm">
+                      <span><b>${escapeHtml(doc ? doc.name : s.doctorId)}</b> • ${formatCurrency(s.amount)} <span class="text-xs text-slate-400">(${escapeHtml(s.date)})</span></span>
+                      <button data-admin-del-settlement="${s.id}" class="px-2 py-1 rounded bg-rose-50 text-rose-600 text-xs">Delete</button>
+                    </div>
+                  `;
+                }).join('') : `<div class="text-xs text-slate-400">No settlements recorded yet.</div>`}
+              </div>
+            </div>
+          `;
+        } else if (ui.adminTab === 'stock') {
+          bodyHtml = `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 class="font-semibold text-slate-900">Edit Stock & Thresholds (${lab.inventory.length})</h3>
+                <div class="space-y-2">
+                  ${lab.inventory.map(item => `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-lg border border-slate-200">
+                      <div>
+                        <div class="font-medium text-slate-900 text-sm">${escapeHtml(item.name)}</div>
+                        <div class="text-xs text-slate-500">Stock: <b>${item.stock}</b> • Min Alert: <b>${item.minStock}</b></div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button data-admin-edit-inv="${item.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Edit</button>
+                        <button data-admin-del-inv="${item.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs">Delete</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 class="font-semibold text-slate-900">Edit Cashbook Expenses (${lab.expenses.length})</h3>
+                <div class="space-y-2">
+                  ${lab.expenses.map(ex => `
+                    <div class="flex items-center justify-between gap-2 p-3 rounded-lg border border-slate-200">
+                      <div>
+                        <div class="font-medium text-slate-900 text-sm">${escapeHtml(ex.title)}</div>
+                        <div class="text-xs text-slate-500">${formatCurrency(ex.amount)} • ${escapeHtml(ex.date)}</div>
+                      </div>
+                      <div class="flex gap-1.5">
+                        <button data-admin-edit-exp="${ex.id}" class="px-2.5 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">Edit</button>
+                        <button data-del-exp="${ex.id}" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs">Delete</button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="space-y-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">Admin Control Panel</h2>
+                <p class="text-xs text-slate-500">Central hub to edit all features, labs, orders, patients, tests, doctors, stock & cashbook.</p>
+              </div>
+              <input id="admin-search" type="text" value="${escapeHtml(ui.adminSearch || '')}" placeholder="Filter records in this tab..." class="w-full sm:w-64 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
+            </div>
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              ${sections.map(s => `
+                <button data-admin-tab="${s.id}" class="whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-semibold border ${ui.adminTab === s.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${s.label}</button>
+              `).join('')}
+            </div>
+            ${bodyHtml}
+          </div>
+        `;
+      }
+
       function renderModal(lab) {
         if (!ui.modal) return '';
         if (ui.modal.type === 'receipt') {
@@ -1690,27 +2555,32 @@
           return `
             <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
               <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5">
-                <div class="no-print flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
-                  <span class="font-semibold text-slate-900">Billing Receipt</span>
-                  <div class="flex items-center gap-2 flex-wrap">
-                    <button id="btn-copy-summary" data-copy-type="receipt" data-copy-order="${o.id}" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Copy Text</button>
-                    <a href="${buildWhatsAppReceiptUrl(lab, o)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">WhatsApp</a>
-                    <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print</button>
+                <div class="no-print flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
+                  <span class="font-bold text-slate-900">Billing Receipt</span>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <button data-print-labels="${o.id}" class="px-2.5 py-1.5 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-semibold">Vial Labels</button>
+                    <button id="btn-copy-summary" data-copy-type="receipt" data-copy-order="${o.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Copy</button>
+                    <a href="${buildWhatsAppReceiptUrl(lab, o)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">WhatsApp</a>
+                    <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print Bill</button>
                     <button id="btn-close-modal" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">Close</button>
                   </div>
                 </div>
                 <div class="print-thermal text-xs space-y-2 border border-dashed border-slate-300 p-4 rounded-lg">
                   <div class="text-center border-b border-dashed border-slate-300 pb-2">
-                    <div class="font-bold text-sm uppercase">${escapeHtml(lab.settings.labName)}</div>
+                    <div class="font-extrabold text-sm uppercase">${escapeHtml(lab.settings.labName)}</div>
                     <div class="text-[11px] text-slate-600">${escapeHtml(lab.settings.address)}</div>
                     <div class="text-[11px] text-slate-600">Ph: ${escapeHtml(lab.settings.phone)} • ${escapeHtml(o.branch)}</div>
                   </div>
+                  <div class="text-center py-1">
+                    ${buildCode39Svg(o.sampleId, 28)}
+                    <div class="font-mono font-bold text-[11px] tracking-wider mt-0.5">${escapeHtml(o.sampleId)}</div>
+                  </div>
                   <div class="flex justify-between pt-1">
-                    <span>Sample ID: <b>${escapeHtml(o.sampleId)}</b></span>
+                    <span>Patient: <b>${escapeHtml(fullPatientName(o))}</b></span>
                     <span>${formatDateTime(o.createdAt)}</span>
                   </div>
-                  <div>Patient: <b>${escapeHtml(o.patientName)}</b> (${o.age}Y/${escapeHtml(o.gender)}) • ${escapeHtml(o.mobile)}</div>
-                  <div>Ref. By: ${escapeHtml(o.doctorName)} • ${escapeHtml(o.collectionType)}</div>
+                  <div>Age/Sex: <b>${o.age}Y / ${escapeHtml(o.gender)}</b> • Mob: ${escapeHtml(o.mobile)}</div>
+                  <div>Ref. By: <b>${escapeHtml(o.doctorName)}</b> • ${escapeHtml(o.collectionType)}</div>
                   <div class="border-t border-b border-dashed border-slate-300 py-2 space-y-1">
                     ${o.testIds.map(tid => {
                       const t = lab.tests.find(x => x.id === tid);
@@ -1719,11 +2589,177 @@
                   </div>
                   <div class="space-y-1 pt-1">
                     <div class="flex justify-between"><span>Subtotal</span><span>${formatCurrency(o.subtotal)}</span></div>
+                    ${o.subtotal > o.netPayable ? `<div class="flex justify-between"><span>Discount</span><span>- ${formatCurrency(o.subtotal - o.netPayable)}</span></div>` : ''}
                     <div class="flex justify-between"><span>Net Payable</span><b>${formatCurrency(o.netPayable)}</b></div>
                     <div class="flex justify-between"><span>Paid (${escapeHtml(o.paymentMode)})</span><span>${formatCurrency(o.amountPaid)}</span></div>
-                    <div class="flex justify-between"><span>Balance Due</span><b>${formatCurrency(due)}</b></div>
+                    <div class="flex justify-between"><span>Balance Due</span><b class="${due > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatCurrency(due)}</b></div>
                   </div>
-                  <div class="text-center pt-2 text-[10px] text-slate-500">*** Get Well Soon ***</div>
+                  <div class="text-center pt-2 text-[10px] text-slate-500 border-t border-dashed border-slate-300">
+                    ${due > 0 ? 'BALANCE DUE — Please clear dues before report collection' : 'PAID IN FULL • Thank you for trusting ' + escapeHtml(lab.settings.labName)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'labels') {
+          const o = lab.orders.find(x => x.id === ui.modal.orderId);
+          if (!o) return '';
+          const groups = getTubeTestGroups(lab, o.testIds);
+          const labels = groups.length ? groups : [{ tube: 'Serum/Plain', codes: o.testIds }];
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-3xl w-full p-5 space-y-4">
+                <div class="no-print flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+                  <div>
+                    <h3 class="font-bold text-slate-900">Sample Vial Barcode Stickers (${labels.length} tube${labels.length > 1 ? 's' : ''})</h3>
+                    <p class="text-xs text-slate-500">Scannable Code-39 thermal stickers (50×25mm format) — attach 1 sticker per vacutainer tube</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button data-print-bill="${o.id}" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">View Bill</button>
+                    <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Print Vial Stickers</button>
+                    <button id="btn-close-modal" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">Close</button>
+                  </div>
+                </div>
+
+                <div class="print-labels flex flex-wrap gap-3 justify-center">
+                  ${labels.map((g, idx) => `
+                    <div class="vial-sticker">
+                      <div class="${vialStripClass(g.tube)} px-2 py-1 flex items-center justify-between font-bold text-[10px]">
+                        <span>${escapeHtml(g.tube.toUpperCase())}</span>
+                        <span>TUBE ${idx + 1}/${labels.length}</span>
+                      </div>
+                      <div class="p-2 space-y-1">
+                        <div class="flex items-center justify-between font-bold text-slate-900 text-[11px]">
+                          <span class="truncate">${escapeHtml(fullPatientName(o))}</span>
+                          <span class="shrink-0 ml-1">${o.age}Y/${escapeHtml(o.gender[0])}</span>
+                        </div>
+                        <div class="py-0.5">${buildCode39Svg(o.sampleId, 28)}</div>
+                        <div class="flex items-center justify-between font-mono font-bold text-[10px] text-slate-900">
+                          <span>${escapeHtml(o.sampleId)}</span>
+                          <span class="text-slate-500 font-normal">${escapeHtml(o.branch)}</span>
+                        </div>
+                        <div class="border-t border-slate-200 pt-1 flex items-center justify-between text-[9px] text-slate-700">
+                          <span class="font-bold truncate">${escapeHtml(g.codes.join(', '))}</span>
+                          <span class="shrink-0 ml-1">${new Date(o.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'collect-due') {
+          const o = lab.orders.find(x => x.id === ui.modal.orderId);
+          if (!o) return '';
+          const due = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 class="font-bold text-slate-900">Collect Balance Due</h3>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+                <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs space-y-1">
+                  <div><b>${escapeHtml(fullPatientName(o))}</b> • <span class="font-mono">${escapeHtml(o.sampleId)}</span></div>
+                  <div>Net Bill: <b>${formatCurrency(o.netPayable)}</b> • Paid: <b>${formatCurrency(o.amountPaid)}</b></div>
+                  <div class="text-rose-600 font-bold text-sm">Balance Pending: ${formatCurrency(due)}</div>
+                </div>
+                <form id="form-collect-due" data-order-id="${o.id}" class="space-y-3 text-sm">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Amount Received (₹)</label>
+                    <input name="amount" type="number" step="any" min="1" max="${due}" value="${due}" required class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
+                    <select name="paymentMode" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                      ${['Cash', 'UPI', 'Card'].map(pm => `<option value="${pm}">${pm}</option>`).join('')}
+                    </select>
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Record Payment & Update Bill</button>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'mis-print') {
+          const selDate = ui.misDate || '';
+          const allOrders = filteredOrders();
+          const dayOrders = selDate
+            ? allOrders.filter(o => new Date(o.createdAt).toISOString().slice(0, 10) === selDate)
+            : allOrders;
+          const dayExpenses = selDate ? lab.expenses.filter(e => e.date === selDate) : lab.expenses;
+          const net = dayOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+          const cash = dayOrders.filter(o => o.paymentMode === 'Cash').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+          const upi = dayOrders.filter(o => o.paymentMode === 'UPI').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+          const card = dayOrders.filter(o => o.paymentMode === 'Card').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
+          const due = dayOrders.reduce((s, o) => s + Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0)), 0);
+          const totalExp = dayExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-start justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 my-4">
+                <div class="no-print flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+                  <span class="font-bold text-slate-900">Printable Daily Collection & MIS Sheet</span>
+                  <div class="flex gap-2">
+                    <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Print / Save PDF</button>
+                    <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs">Close</button>
+                  </div>
+                </div>
+                <div class="print-a4 text-xs text-slate-900 space-y-4">
+                  <div class="flex justify-between items-start border-b-2 border-slate-900 pb-3">
+                    <div>
+                      <div class="text-lg font-extrabold text-brand-800">${escapeHtml(lab.settings.labName)}</div>
+                      <div class="text-slate-600">${escapeHtml(lab.settings.address)} • Ph: ${escapeHtml(lab.settings.phone)}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-bold uppercase text-sm">Daily Collection / MIS Register</div>
+                      <div class="text-slate-600">Date: <b>${escapeHtml(selDate || 'All Dates')}</b> • Center: <b>${escapeHtml(ui.branchFilter === 'ALL' ? 'All Centers' : ui.branchFilter)}</b></div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-3">
+                    <div><div class="text-slate-500">Cases</div><b class="text-sm">${dayOrders.length}</b></div>
+                    <div><div class="text-slate-500">Net Billed</div><b class="text-sm">${formatCurrency(net)}</b></div>
+                    <div><div class="text-slate-500">Cash</div><b class="text-sm text-emerald-700">${formatCurrency(cash)}</b></div>
+                    <div><div class="text-slate-500">UPI / Card</div><b class="text-sm text-blue-700">${formatCurrency(upi + card)}</b></div>
+                    <div><div class="text-slate-500">Pending Due</div><b class="text-sm text-rose-600">${formatCurrency(due)}</b></div>
+                    <div><div class="text-slate-500">Net Cash</div><b class="text-sm text-brand-800">${formatCurrency(cash - totalExp)}</b></div>
+                  </div>
+                  <table class="w-full border-collapse">
+                    <thead>
+                      <tr class="bg-slate-100 border-b border-slate-300">
+                        <th class="py-1.5 px-2 text-left">Sample ID</th>
+                        <th class="py-1.5 px-2 text-left">Patient Name</th>
+                        <th class="py-1.5 px-2 text-left">Ref. Doctor</th>
+                        <th class="py-1.5 px-2 text-right">Net</th>
+                        <th class="py-1.5 px-2 text-right">Paid</th>
+                        <th class="py-1.5 px-2 text-right">Due</th>
+                        <th class="py-1.5 px-2 text-left">Mode</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${dayOrders.map(o => {
+                        const od = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
+                        return `<tr>
+                          <td class="py-1.5 px-2 font-mono font-semibold">${escapeHtml(o.sampleId)}</td>
+                          <td class="py-1.5 px-2">${escapeHtml(fullPatientName(o))}</td>
+                          <td class="py-1.5 px-2">${escapeHtml(o.doctorName)}</td>
+                          <td class="py-1.5 px-2 text-right">${formatCurrency(o.netPayable)}</td>
+                          <td class="py-1.5 px-2 text-right">${formatCurrency(o.amountPaid)}</td>
+                          <td class="py-1.5 px-2 text-right">${formatCurrency(od)}</td>
+                          <td class="py-1.5 px-2">${escapeHtml(o.paymentMode)}</td>
+                        </tr>`;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                  <div class="flex justify-between pt-4 border-t border-slate-300 text-[11px]">
+                    <div>Total Lab Expenses: <b>${formatCurrency(totalExp)}</b> (${dayExpenses.length} entries)</div>
+                    <div>Printed on: ${formatDateTime(Date.now())}</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1741,12 +2777,12 @@
                 <div class="no-print flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
                   <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
                     <input id="toggle-letterhead" type="checkbox" ${ui.includeLetterhead ? 'checked' : ''} class="accent-brand-600" />
-                    Include Letterhead Header / Footer
+                    Include Lab Letterhead Header / Footer
                   </label>
                   <div class="flex items-center gap-2 flex-wrap">
                     <button id="btn-copy-summary" data-copy-type="report" data-copy-order="${o.id}" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Copy Text</button>
                     <a href="${buildWhatsAppReportUrl(lab, o)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Share on WhatsApp</a>
-                    <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Print / Save PDF (A4)</button>
+                    <button onclick="window.print()" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Print / Save PDF (A4)</button>
                     <button id="btn-close-modal" class="px-3 py-2 rounded-lg border border-slate-300 text-xs">Close</button>
                   </div>
                 </div>
@@ -1757,19 +2793,21 @@
                       <div>
                         <h1 class="text-2xl font-extrabold text-brand-800 tracking-tight">${escapeHtml(lab.settings.labName)}</h1>
                         <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(lab.settings.address)}</p>
-                        <p class="text-xs text-slate-600">Tel: ${escapeHtml(lab.settings.phone)} | Reg. No: ${escapeHtml(lab.settings.regNo)} | Branch: ${escapeHtml(o.branch)}</p>
+                        <p class="text-xs text-slate-600">Tel: ${escapeHtml(lab.settings.phone)} | Reg. No: ${escapeHtml(lab.settings.regNo)} | Center: ${escapeHtml(o.branch)}</p>
                       </div>
-                      ${buildQrSvg(o.sampleId + '|' + o.patientName + '|' + o.netPayable)}
+                      <div class="text-right space-y-1">
+                        ${buildQrSvg(o.sampleId + '|' + fullPatientName(o) + '|' + o.netPayable)}
+                      </div>
                     </div>
                   ` : `<div class="h-24"></div>`}
 
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 border border-slate-200 rounded-lg p-3 mb-5 text-xs">
-                    <div><span class="text-slate-500">Patient Name:</span> <b>${escapeHtml(o.patientName)}</b></div>
-                    <div><span class="text-slate-500">Age / Gender:</span> <b>${o.age} Yrs / ${escapeHtml(o.gender)}</b></div>
-                    <div><span class="text-slate-500">Sample ID:</span> <b class="font-mono">${escapeHtml(o.sampleId)}</b></div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 border border-slate-300 rounded-lg p-3 mb-5 text-xs">
+                    <div><span class="text-slate-500">Patient Name:</span> <b class="text-sm">${escapeHtml(fullPatientName(o))}</b></div>
+                    <div><span class="text-slate-500">Age / Sex:</span> <b>${o.age} Yrs / ${escapeHtml(o.gender)}</b></div>
+                    <div class="text-right">${buildCode39Svg(o.sampleId, 24)}<div class="font-mono font-bold text-[10px]">${escapeHtml(o.sampleId)}</div></div>
                     <div><span class="text-slate-500">Referred By:</span> <b>${escapeHtml(o.doctorName)}</b></div>
-                    <div><span class="text-slate-500">Collected At:</span> ${formatDateTime(collectedLog ? collectedLog.at : o.createdAt)}</div>
-                    <div><span class="text-slate-500">Reported At:</span> ${formatDateTime(readyLog ? readyLog.at : Date.now())}</div>
+                    <div><span class="text-slate-500">Sample Collected:</span> ${formatDateTime(collectedLog ? collectedLog.at : o.createdAt)}</div>
+                    <div><span class="text-slate-500">Reported On:</span> ${formatDateTime(o.authorizedAt || (readyLog ? readyLog.at : Date.now()))}</div>
                   </div>
 
                   <div class="space-y-5">
@@ -1779,13 +2817,16 @@
                       const entry = (o.results && o.results[tid]) || { values: {}, notes: '' };
                       return `
                         <div>
-                          <div class="font-bold text-xs uppercase tracking-wider bg-slate-100 px-3 py-1.5 border-l-4 border-brand-600 mb-2">${escapeHtml(test.name)} (${escapeHtml(test.category)})</div>
+                          <div class="flex items-center justify-between font-bold text-xs uppercase tracking-wider bg-slate-100 px-3 py-1.5 border-l-4 border-brand-600 mb-2">
+                            <span>${escapeHtml(test.name)}</span>
+                            <span class="text-[10px] font-semibold text-slate-600">DEPT: ${escapeHtml(test.category)} • SAMPLE: ${escapeHtml(test.tube)}</span>
+                          </div>
                           <table class="w-full text-xs border-collapse">
                             <thead>
                               <tr class="border-b border-slate-300 text-slate-600">
-                                <th class="py-1.5 px-2 text-left">Investigation</th>
-                                <th class="py-1.5 px-2 text-left">Observed Value</th>
-                                <th class="py-1.5 px-2 text-left">Unit</th>
+                                <th class="py-1.5 px-2 text-left">Test Description / Investigation</th>
+                                <th class="py-1.5 px-2 text-left">Result / Observed Value</th>
+                                <th class="py-1.5 px-2 text-left">Units</th>
                                 <th class="py-1.5 px-2 text-left">Biological Ref. Interval</th>
                               </tr>
                             </thead>
@@ -1795,35 +2836,111 @@
                                 const fl = evaluateFlag(p, val, o.gender);
                                 return `
                                   <tr>
-                                    <td class="py-1.5 px-2">${escapeHtml(p.name)}</td>
-                                    <td class="py-1.5 px-2 ${fl.cls}">${escapeHtml(val)} ${fl.flag ? `<span>(${fl.flag})</span>` : ''}</td>
+                                    <td class="py-1.5 px-2 font-medium">${escapeHtml(p.name)}</td>
+                                    <td class="py-1.5 px-2 ${fl.cls}">${escapeHtml(val)} ${fl.flag ? `<span class="text-[10px] px-1 py-0.5 rounded ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : ''}</td>
                                     <td class="py-1.5 px-2 text-slate-600">${escapeHtml(p.unit)}</td>
-                                    <td class="py-1.5 px-2 text-slate-600">${escapeHtml(formatRefRange(p, o.gender))}</td>
+                                    <td class="py-1.5 px-2 text-slate-600 font-mono">${escapeHtml(formatRefRange(p, o.gender))}</td>
                                   </tr>
                                 `;
                               }).join('')}
                             </tbody>
                           </table>
-                          ${entry.notes ? `<p class="text-xs text-slate-600 italic mt-1.5 px-2">Note: ${escapeHtml(entry.notes)}</p>` : ''}
+                          ${entry.notes ? `<p class="text-xs text-slate-600 italic mt-1.5 px-2">Clinical Note: ${escapeHtml(entry.notes)}</p>` : ''}
                         </div>
                       `;
                     }).join('')}
                   </div>
 
-                  <div class="mt-10 pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
+                  <div class="mt-10 pt-6 border-t border-slate-300 flex items-end justify-between text-xs">
                     <div class="text-center">
                       <div class="h-8"></div>
                       <div class="border-t border-slate-400 pt-1 font-semibold">${escapeHtml(lab.settings.technicianName)}</div>
-                      <div class="text-slate-500">Lab Technician</div>
+                      <div class="text-slate-500">Lab Technologist</div>
                     </div>
-                    <div class="text-center text-[11px] text-slate-400">*** End of Report ***</div>
+                    <div class="text-center space-y-1">
+                      ${o.authorizedAt ? `<div class="auth-stamp">✓ Electronically Verified</div>` : ''}
+                      <div class="text-[11px] text-slate-400">*** End of Report ***</div>
+                    </div>
                     <div class="text-center">
                       <div class="h-8"></div>
                       <div class="border-t border-slate-400 pt-1 font-semibold">${escapeHtml(lab.settings.pathologistName)}</div>
                       <div class="text-slate-500">Consultant Pathologist</div>
                     </div>
                   </div>
+                  <div class="mt-4 pt-2 border-t border-dashed border-slate-200 text-[10px] text-slate-500 text-center">
+                    Note: Test results must be correlated clinically by the referring physician. Partial reproduction of this report is not permitted.
+                  </div>
                 </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'admin-order') {
+          const o = lab.orders.find(x => x.id === ui.modal.orderId);
+          if (!o) return '';
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <h3 class="font-bold text-slate-900">Admin Edit Order: ${escapeHtml(o.sampleId)}</h3>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+                <form id="form-admin-save-order" data-order-id="${o.id}" class="space-y-3 text-sm">
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Patient Name</label>
+                      <input name="patientName" required value="${escapeHtml(o.patientName)}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Mobile</label>
+                      <input name="mobile" required value="${escapeHtml(o.mobile)}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Age</label>
+                      <input name="age" type="number" required value="${o.age}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Gender</label>
+                      <select name="gender" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                        ${['Male', 'Female', 'Other'].map(g => `<option value="${g}" ${o.gender === g ? 'selected' : ''}>${g}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Branch</label>
+                      <select name="branch" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                        ${lab.settings.branches.map(b => `<option value="${escapeHtml(b)}" ${o.branch === b ? 'selected' : ''}>${escapeHtml(b)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Doctor</label>
+                      <select name="doctorId" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                        ${lab.doctors.map(d => `<option value="${d.id}" ${o.doctorId === d.id ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Status</label>
+                      <select name="status" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                        ${STATUS_FLOW.map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Payment Mode</label>
+                      <select name="paymentMode" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 bg-white">
+                        ${['Cash', 'UPI', 'Card'].map(pm => `<option value="${pm}" ${o.paymentMode === pm ? 'selected' : ''}>${pm}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Net Payable (₹)</label>
+                      <input name="netPayable" type="number" step="any" min="0" value="${o.netPayable}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                    </div>
+                    <div>
+                      <label class="block text-xs text-slate-500 mb-1">Amount Paid (₹)</label>
+                      <input name="amountPaid" type="number" step="any" min="0" value="${o.amountPaid}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                    </div>
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Order Changes</button>
+                </form>
               </div>
             </div>
           `;
@@ -1832,9 +2949,17 @@
       }
 
       function bindEvents() {
+        const btnToggleSb = document.getElementById('btn-toggle-sidebar');
+        if (btnToggleSb) btnToggleSb.addEventListener('click', () => { ui.sidebarOpen = !ui.sidebarOpen; render(); });
+        const btnCloseSb = document.getElementById('btn-close-sidebar');
+        if (btnCloseSb) btnCloseSb.addEventListener('click', () => { ui.sidebarOpen = false; render(); });
+        const sbOverlay = document.getElementById('sidebar-overlay');
+        if (sbOverlay) sbOverlay.addEventListener('click', () => { ui.sidebarOpen = false; render(); });
+
         document.querySelectorAll('[data-nav]').forEach(el => {
           el.addEventListener('click', () => {
             ui.tab = el.getAttribute('data-nav');
+            ui.sidebarOpen = false;
             render();
           });
         });
@@ -1913,6 +3038,44 @@
             render();
           });
         });
+        document.querySelectorAll('[data-print-labels]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.modal = { type: 'labels', orderId: btn.getAttribute('data-print-labels') };
+            render();
+          });
+        });
+        document.querySelectorAll('[data-open-due]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.modal = { type: 'collect-due', orderId: btn.getAttribute('data-open-due') };
+            render();
+          });
+        });
+        const formCollectDue = document.getElementById('form-collect-due');
+        if (formCollectDue) {
+          formCollectDue.addEventListener('submit', e => {
+            e.preventDefault();
+            const o = activeLab().orders.find(x => x.id === formCollectDue.getAttribute('data-order-id'));
+            if (!o) return;
+            const fd = new FormData(formCollectDue);
+            const amt = Math.max(0, Number(fd.get('amount') || 0));
+            const pm = String(fd.get('paymentMode') || o.paymentMode);
+            o.amountPaid = Math.min(o.netPayable, Math.round(((o.amountPaid || 0) + amt) * 100) / 100);
+            o.paymentMode = pm;
+            ui.modal = null;
+            saveState();
+            render();
+          });
+        }
+
+        // MIS Register controls
+        const misDateInp = document.getElementById('mis-date-input');
+        if (misDateInp) misDateInp.addEventListener('change', e => { ui.misDate = e.target.value; render(); });
+        const btnMisToday = document.getElementById('btn-mis-today');
+        if (btnMisToday) btnMisToday.addEventListener('click', () => { ui.misDate = todayIso(); render(); });
+        const btnMisAll = document.getElementById('btn-mis-all');
+        if (btnMisAll) btnMisAll.addEventListener('click', () => { ui.misDate = ''; render(); });
+        const btnPrintMis = document.getElementById('btn-print-mis');
+        if (btnPrintMis) btnPrintMis.addEventListener('click', () => { ui.modal = { type: 'mis-print' }; render(); });
 
         // Registration form bindings
         const bindInput = (id, key, onAutoFill) => {
@@ -1928,6 +3091,7 @@
           if (digits.length === 10) {
             const match = activeLab().patients.find(p => p.mobile === digits);
             if (match) {
+              ui.reg.title = match.title || (match.gender === 'Female' ? 'Mrs.' : 'Mr.');
               ui.reg.name = match.name;
               ui.reg.age = String(match.age);
               ui.reg.gender = match.gender;
@@ -1940,6 +3104,14 @@
         bindInput('reg-discount', 'discountValue', () => render());
         bindInput('reg-paid', 'amountPaid', () => render());
 
+        const regTitle = document.getElementById('reg-title');
+        if (regTitle) {
+          regTitle.addEventListener('change', e => {
+            ui.reg.title = e.target.value;
+            if (e.target.value === 'Mrs.' || e.target.value === 'Ms.') { ui.reg.gender = 'Female'; render(); }
+            else if (e.target.value === 'Mr.' || e.target.value === 'Master') { ui.reg.gender = 'Male'; render(); }
+          });
+        }
         const regGender = document.getElementById('reg-gender');
         if (regGender) regGender.addEventListener('change', e => { ui.reg.gender = e.target.value; });
         const regDoctor = document.getElementById('reg-doctor');
@@ -1999,11 +3171,22 @@
           b.addEventListener('click', () => { ui.sampleStatusFilter = b.getAttribute('data-status-filter'); render(); });
         });
 
-        // Result Entry
-        const resSelect = document.getElementById('result-order-select');
-        if (resSelect) {
-          resSelect.addEventListener('change', e => { ui.selectedOrderId = e.target.value; render(); });
+        // Result Entry Workbench
+        const resWlSearch = document.getElementById('res-worklist-search');
+        if (resWlSearch) {
+          resWlSearch.addEventListener('input', e => {
+            ui.resultSearch = e.target.value;
+            render();
+            const el = document.getElementById('res-worklist-search');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
         }
+        document.querySelectorAll('[data-select-res-order]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.selectedOrderId = btn.getAttribute('data-select-res-order');
+            render();
+          });
+        });
         document.querySelectorAll('[data-res-test]').forEach(inp => {
           inp.addEventListener('input', () => {
             const lab = activeLab();
@@ -2040,11 +3223,23 @@
             saveState();
           });
         });
+        const btnSaveDraft = document.getElementById('btn-save-draft');
+        if (btnSaveDraft) {
+          btnSaveDraft.addEventListener('click', () => {
+            advanceOrderStatus(ui.selectedOrderId, 'In-Process');
+            saveState();
+            alert('Draft results saved (In-Process).');
+          });
+        }
         const btnSaveRes = document.getElementById('btn-save-results');
         if (btnSaveRes) {
           btnSaveRes.addEventListener('click', () => {
+            const o = activeLab().orders.find(x => x.id === ui.selectedOrderId);
+            if (o) o.authorizedAt = Date.now();
             advanceOrderStatus(ui.selectedOrderId, 'Report Ready');
-            alert('Results saved and order marked Report Ready!');
+            saveState();
+            render();
+            alert('Report verified, pathologist-authorized, and ready for print/WhatsApp!');
           });
         }
 
@@ -2303,6 +3498,298 @@
         if (btnCloseModal) btnCloseModal.addEventListener('click', () => { ui.modal = null; render(); });
         const toggleLh = document.getElementById('toggle-letterhead');
         if (toggleLh) toggleLh.addEventListener('change', e => { ui.includeLetterhead = e.target.checked; render(); });
+
+        // Admin Panel bindings
+        const formUnlock = document.getElementById('form-unlock-admin');
+        if (formUnlock) {
+          formUnlock.addEventListener('submit', e => {
+            e.preventDefault();
+            const entered = String(new FormData(formUnlock).get('pin') || '').trim();
+            if (entered === String(db.adminPin)) {
+              ui.adminUnlocked = true;
+              render();
+            } else {
+              alert('Incorrect Admin PIN.');
+            }
+          });
+        }
+        const btnLockNow = document.getElementById('btn-lock-admin-now');
+        if (btnLockNow) {
+          btnLockNow.addEventListener('click', () => { ui.adminUnlocked = false; render(); });
+        }
+        const formPin = document.getElementById('form-admin-pin');
+        if (formPin) {
+          formPin.addEventListener('submit', e => {
+            e.preventDefault();
+            db.adminPin = String(new FormData(formPin).get('pin') || '').trim();
+            ui.adminUnlocked = true;
+            saveState();
+            render();
+            alert(db.adminPin ? 'Admin Panel PIN saved!' : 'Admin Panel PIN disabled.');
+          });
+        }
+        document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.adminTab = btn.getAttribute('data-admin-tab');
+            ui.adminSearch = '';
+            render();
+          });
+        });
+        const adminSearch = document.getElementById('admin-search');
+        if (adminSearch) {
+          adminSearch.addEventListener('input', e => {
+            ui.adminSearch = e.target.value;
+            render();
+            const el = document.getElementById('admin-search');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+        document.querySelectorAll('[data-admin-feature]').forEach(chk => {
+          chk.addEventListener('change', () => {
+            const lab = activeLab();
+            lab.settings.features[chk.getAttribute('data-admin-feature')] = chk.checked;
+            saveState();
+            render();
+          });
+        });
+        const formIdCfg = document.getElementById('form-admin-id-config');
+        if (formIdCfg) {
+          formIdCfg.addEventListener('submit', e => {
+            e.preventDefault();
+            const fd = new FormData(formIdCfg);
+            const lab = activeLab();
+            lab.settings.samplePrefix = String(fd.get('samplePrefix') || 'LAB').trim().toUpperCase() || 'LAB';
+            lab.settings.nextSampleSeq = Math.max(1, Number(fd.get('nextSampleSeq') || 1001));
+            lab.settings.defaultLetterhead = fd.get('defaultLetterhead') === 'on';
+            ui.includeLetterhead = lab.settings.defaultLetterhead;
+            saveState();
+            render();
+            alert('Sample ID & report defaults saved!');
+          });
+        }
+        document.querySelectorAll('[data-admin-rename-lab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = db.labs.find(l => l.id === btn.getAttribute('data-admin-rename-lab'));
+            if (!target) return;
+            const nm = prompt('New Lab Name:', target.settings.labName);
+            if (nm && nm.trim()) { target.settings.labName = nm.trim(); saveState(); render(); }
+          });
+        });
+        document.querySelectorAll('[data-admin-del-lab]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (db.labs.length <= 1) return;
+            const id = btn.getAttribute('data-admin-del-lab');
+            if (!confirm('Delete this lab workspace and all its local records?')) return;
+            db.labs = db.labs.filter(l => l.id !== id);
+            if (db.activeLabId === id) db.activeLabId = db.labs[0].id;
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-edit-order]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.modal = { type: 'admin-order', orderId: btn.getAttribute('data-admin-edit-order') };
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-del-order]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!confirm('Delete this patient order permanently?')) return;
+            const id = btn.getAttribute('data-admin-del-order');
+            activeLab().orders = activeLab().orders.filter(o => o.id !== id);
+            saveState();
+            render();
+          });
+        });
+        const formSaveOrd = document.getElementById('form-admin-save-order');
+        if (formSaveOrd) {
+          formSaveOrd.addEventListener('submit', e => {
+            e.preventDefault();
+            const lab = activeLab();
+            const o = lab.orders.find(x => x.id === formSaveOrd.getAttribute('data-order-id'));
+            if (!o) return;
+            const fd = new FormData(formSaveOrd);
+            o.patientName = String(fd.get('patientName') || o.patientName).trim();
+            o.mobile = String(fd.get('mobile') || o.mobile).replace(/\D/g, '').slice(0, 10) || o.mobile;
+            o.age = Math.max(0, Number(fd.get('age') || o.age));
+            o.gender = String(fd.get('gender') || o.gender);
+            o.branch = String(fd.get('branch') || o.branch);
+            const docId = String(fd.get('doctorId') || '');
+            const doc = lab.doctors.find(d => d.id === docId);
+            o.doctorId = docId;
+            o.doctorName = doc ? doc.name : o.doctorName;
+            const nextSt = String(fd.get('status') || o.status);
+            if (nextSt !== o.status) {
+              o.status = nextSt;
+              o.statusLog = o.statusLog || [];
+              o.statusLog.push({ status: nextSt, at: Date.now() });
+            }
+            o.paymentMode = String(fd.get('paymentMode') || o.paymentMode);
+            o.netPayable = Math.max(0, Number(fd.get('netPayable') || 0));
+            o.amountPaid = Math.max(0, Number(fd.get('amountPaid') || 0));
+            ui.modal = null;
+            saveState();
+            render();
+          });
+        }
+        const btnAddPat = document.getElementById('btn-admin-add-patient');
+        if (btnAddPat) {
+          btnAddPat.addEventListener('click', () => {
+            const name = prompt('Patient Full Name:');
+            if (!name || !name.trim()) return;
+            const mobile = (prompt('10-Digit Mobile:') || '').replace(/\D/g, '').slice(0, 10);
+            if (mobile.length !== 10) { alert('Enter valid 10-digit mobile.'); return; }
+            const age = Number(prompt('Age:', '30') || 30);
+            const gender = prompt('Gender (Male / Female / Other):', 'Male') || 'Male';
+            activeLab().patients.push({ id: uid('pat'), name: name.trim(), mobile, age, gender });
+            saveState();
+            render();
+          });
+        }
+        document.querySelectorAll('[data-admin-edit-patient]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const p = activeLab().patients.find(x => x.id === btn.getAttribute('data-admin-edit-patient'));
+            if (!p) return;
+            const name = prompt('Patient Name:', p.name);
+            if (name === null) return;
+            const mobile = prompt('Mobile:', p.mobile);
+            const age = prompt('Age:', String(p.age));
+            const gender = prompt('Gender (Male/Female/Other):', p.gender);
+            if (name.trim()) p.name = name.trim();
+            if (mobile && mobile.replace(/\D/g, '').length === 10) p.mobile = mobile.replace(/\D/g, '');
+            if (age && !isNaN(Number(age))) p.age = Number(age);
+            if (gender && gender.trim()) p.gender = gender.trim();
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-del-patient]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!confirm('Delete patient profile?')) return;
+            const id = btn.getAttribute('data-admin-del-patient');
+            activeLab().patients = activeLab().patients.filter(p => p.id !== id);
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-open-test]').forEach(btn => {
+          btn.addEventListener('click', () => { ui.adminEditingTestId = btn.getAttribute('data-admin-open-test'); render(); });
+        });
+        const btnCloseTestEd = document.getElementById('btn-close-test-editor');
+        if (btnCloseTestEd) btnCloseTestEd.addEventListener('click', () => { ui.adminEditingTestId = null; render(); });
+        const formEditTest = document.getElementById('form-admin-edit-test');
+        if (formEditTest) {
+          formEditTest.addEventListener('submit', e => {
+            e.preventDefault();
+            const t = activeLab().tests.find(x => x.id === formEditTest.getAttribute('data-test-id'));
+            if (!t) return;
+            const fd = new FormData(formEditTest);
+            t.code = String(fd.get('code') || t.code).trim();
+            t.name = String(fd.get('name') || t.name).trim();
+            t.tube = String(fd.get('tube') || t.tube).trim();
+            t.category = String(fd.get('category') || t.category).trim();
+            t.price = Math.max(0, Number(fd.get('price') || 0));
+            saveState();
+            render();
+            alert('Test updated!');
+          });
+        }
+        const formAddParam = document.getElementById('form-admin-add-param');
+        if (formAddParam) {
+          formAddParam.addEventListener('submit', e => {
+            e.preventDefault();
+            const t = activeLab().tests.find(x => x.id === formAddParam.getAttribute('data-test-id'));
+            if (!t) return;
+            const fd = new FormData(formAddParam);
+            const name = String(fd.get('name') || '').trim();
+            if (!name) return;
+            const unit = String(fd.get('unit') || '').trim();
+            const minM = fd.get('minM') !== '' ? Number(fd.get('minM')) : undefined;
+            const maxM = fd.get('maxM') !== '' ? Number(fd.get('maxM')) : undefined;
+            t.params.push({
+              key: uid('p'),
+              name,
+              unit,
+              minM,
+              maxM,
+              minF: minM,
+              maxF: maxM,
+              textNormal: (minM === undefined && maxM === undefined) ? 'Normal' : undefined
+            });
+            saveState();
+            render();
+          });
+        }
+        document.querySelectorAll('[data-admin-del-param]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const [tid, idxStr] = btn.getAttribute('data-admin-del-param').split(':');
+            const t = activeLab().tests.find(x => x.id === tid);
+            if (t) { t.params.splice(Number(idxStr), 1); saveState(); render(); }
+          });
+        });
+        document.querySelectorAll('[data-admin-edit-doc]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const d = activeLab().doctors.find(x => x.id === btn.getAttribute('data-admin-edit-doc'));
+            if (!d) return;
+            const name = prompt('Doctor Name:', d.name);
+            if (name === null) return;
+            const degree = prompt('Degree:', d.degree || '');
+            const clinic = prompt('Clinic/Hospital:', d.clinic || '');
+            const cType = prompt('Commission Type (percent or fixed):', d.commissionType);
+            const cVal = prompt('Commission Value:', String(d.commissionValue));
+            if (name.trim()) d.name = name.trim();
+            if (degree !== null) d.degree = degree.trim();
+            if (clinic !== null) d.clinic = clinic.trim();
+            if (cType === 'percent' || cType === 'fixed') d.commissionType = cType;
+            if (cVal !== null && !isNaN(Number(cVal))) d.commissionValue = Math.max(0, Number(cVal));
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-del-settlement]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-admin-del-settlement');
+            activeLab().settlements = activeLab().settlements.filter(s => s.id !== id);
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-edit-inv]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const item = activeLab().inventory.find(x => x.id === btn.getAttribute('data-admin-edit-inv'));
+            if (!item) return;
+            const name = prompt('Item Name:', item.name);
+            if (name === null) return;
+            const stock = prompt('Current Stock:', String(item.stock));
+            const minStock = prompt('Low Stock Threshold:', String(item.minStock));
+            if (name.trim()) item.name = name.trim();
+            if (stock !== null && !isNaN(Number(stock))) item.stock = Math.max(0, Number(stock));
+            if (minStock !== null && !isNaN(Number(minStock))) item.minStock = Math.max(0, Number(minStock));
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-del-inv]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-admin-del-inv');
+            activeLab().inventory = activeLab().inventory.filter(x => x.id !== id);
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-admin-edit-exp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ex = activeLab().expenses.find(x => x.id === btn.getAttribute('data-admin-edit-exp'));
+            if (!ex) return;
+            const title = prompt('Expense Title:', ex.title);
+            if (title === null) return;
+            const amt = prompt('Amount (₹):', String(ex.amount));
+            if (title.trim()) ex.title = title.trim();
+            if (amt !== null && !isNaN(Number(amt))) ex.amount = Math.max(0, Number(amt));
+            saveState();
+            render();
+          });
+        });
       }
 
       function advanceOrderStatus(orderId, explicitStatus) {
@@ -2335,9 +3822,10 @@
 
         let patient = lab.patients.find(p => p.mobile === mobile);
         if (!patient) {
-          patient = { id: uid('pat'), name, age, gender: ui.reg.gender, mobile };
+          patient = { id: uid('pat'), title: ui.reg.title || 'Mr.', name, age, gender: ui.reg.gender, mobile };
           lab.patients.push(patient);
         } else {
+          patient.title = ui.reg.title || patient.title || 'Mr.';
           patient.name = name;
           patient.age = age;
           patient.gender = ui.reg.gender;
@@ -2345,7 +3833,8 @@
 
         const seq = lab.settings.nextSampleSeq || (1000 + lab.orders.length + 1);
         lab.settings.nextSampleSeq = seq + 1;
-        const sampleId = `LAB-${new Date().getFullYear()}-${seq}`;
+        const prefix = (lab.settings.samplePrefix || 'LAB').trim() || 'LAB';
+        const sampleId = `${prefix}-${new Date().getFullYear()}-${seq}`;
         const totals = computeRegistrationTotals();
         const doc = lab.doctors.find(d => d.id === ui.reg.doctorId);
 
@@ -2353,6 +3842,7 @@
           id: uid('ord'),
           sampleId,
           patientId: patient.id,
+          title: ui.reg.title || 'Mr.',
           patientName: name,
           age,
           gender: ui.reg.gender,
@@ -2377,6 +3867,7 @@
         lab.orders.push(order);
         saveState();
 
+        ui.reg.title = 'Mr.';
         ui.reg.mobile = '';
         ui.reg.name = '';
         ui.reg.age = '';
@@ -2387,6 +3878,39 @@
         ui.tab = 'dashboard';
         render();
       }
+
+      // Clinical Lab Desktop Keyboard Shortcuts (F2, F3, F4, Esc)
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'F2') {
+          e.preventDefault();
+          ui.modal = null;
+          ui.sidebarOpen = false;
+          ui.tab = 'register';
+          render();
+          const m = document.getElementById('reg-mobile');
+          if (m) m.focus();
+        } else if (e.key === 'F3') {
+          e.preventDefault();
+          ui.modal = null;
+          ui.sidebarOpen = false;
+          ui.tab = 'dashboard';
+          render();
+          const s = document.getElementById('dash-search');
+          if (s) s.focus();
+        } else if (e.key === 'F4') {
+          e.preventDefault();
+          ui.modal = null;
+          ui.sidebarOpen = false;
+          ui.tab = 'results';
+          render();
+        } else if (e.key === 'Escape') {
+          if (ui.modal || ui.sidebarOpen) {
+            ui.modal = null;
+            ui.sidebarOpen = false;
+            render();
+          }
+        }
+      });
 
       // Offline PWA Lifecycle & Storage Persistence
       window.addEventListener('online', () => { ui.isOnline = true; render(); });
