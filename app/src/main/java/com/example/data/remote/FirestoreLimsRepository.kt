@@ -482,6 +482,62 @@ class FirestoreLimsRepository(
         }
     }
 
+    suspend fun rejectSample(orderId: String, reason: String) {
+        val path = "labs/$labId/orders/$orderId"
+        try {
+            requireUid()
+            val ref = labDocRef.collection("orders").document(orderId)
+            val snap = ref.get().await()
+            val existingTs = LimsJson.timestampMapAdapter.fromJson(snap.getString("statusTimestampsJson") ?: "{}")
+                ?.toMutableMap() ?: mutableMapOf()
+            val currentStatus = snap.getString("status") ?: SampleStatus.SAMPLE_COLLECTED.name
+            val safeStatus = if (currentStatus == SampleStatus.IN_PROCESS.name) SampleStatus.IN_PROCESS.name else SampleStatus.SAMPLE_COLLECTED.name
+            val now = System.currentTimeMillis()
+            val cleanReason = reason.trim().ifBlank { "Hemolyzed Sample" }.take(80)
+            existingTs["${ClinicalInsightsHelper.REJECT_KEY_PREFIX}$cleanReason"] = now
+            ref.update(
+                mapOf(
+                    "status" to safeStatus,
+                    "statusTimestampsJson" to LimsJson.timestampMapAdapter.toJson(existingTs),
+                    "updatedAtMillis" to now,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            throw e
+        }
+    }
+
+    suspend fun markSampleRecollected(orderId: String) {
+        val path = "labs/$labId/orders/$orderId"
+        try {
+            requireUid()
+            val ref = labDocRef.collection("orders").document(orderId)
+            val snap = ref.get().await()
+            val existingTs = LimsJson.timestampMapAdapter.fromJson(snap.getString("statusTimestampsJson") ?: "{}")
+                ?.toMutableMap() ?: mutableMapOf()
+            val now = System.currentTimeMillis()
+            existingTs[ClinicalInsightsHelper.RECOLLECTED_KEY] = now
+            existingTs[SampleStatus.SAMPLE_COLLECTED.name] = now
+            ref.update(
+                mapOf(
+                    "status" to SampleStatus.SAMPLE_COLLECTED.name,
+                    "statusTimestampsJson" to LimsJson.timestampMapAdapter.toJson(existingTs),
+                    "updatedAtMillis" to now,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            throw e
+        }
+    }
+
     override suspend fun collectBalancePayment(orderId: String, additionalAmount: Double, mode: PaymentMode) {
         val path = "labs/$labId/orders/$orderId"
         try {

@@ -156,6 +156,92 @@ object DefaultLabCatalog {
             isPackage = true,
             includedTestIds = listOf("test_cbc", "test_lft", "test_kft", "test_lipid", "test_tft", "test_sugar", "test_hba1c", "test_urine")
         )
+    ) + advancedClinicalTemplates()
+
+    fun advancedClinicalTemplates(): List<TestDefinition> = listOf(
+        TestDefinition(
+            id = "test_culture_urine",
+            code = "CULTURE_URINE",
+            name = "Urine Culture & Sensitivity (C/S)",
+            category = "Microbiology",
+            tubeType = TubeType.URINE,
+            price = 650.0,
+            parameters = listOf(
+                TestParameter("cul_specimen", "Specimen Type", "-", ParameterInputType.TEXT, textReference = "Mid-Stream Urine"),
+                TestParameter("cul_incubation", "Incubation & Method", "-", ParameterInputType.TEXT, textReference = "Aerobic 37°C / 48 hrs"),
+                TestParameter("cul_growth", "Culture Growth Result", "-", ParameterInputType.TEXT, textReference = "No Significant Growth"),
+                TestParameter("cul_organism", "Organism Isolated", "-", ParameterInputType.TEXT, textReference = "Nil (Sterile)"),
+                TestParameter("cul_colony", "Colony Count", "CFU/mL", ParameterInputType.TEXT, textReference = "< 10,000 CFU/mL"),
+                TestParameter("abx_amoxclav", "Amoxicillin + Clavulanic Acid", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_cipro", "Ciprofloxacin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_nitro", "Nitrofurantoin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_cefixime", "Cefixime", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_amikacin", "Amikacin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_gentamicin", "Gentamicin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_norflox", "Norfloxacin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_piptaz", "Piperacillin + Tazobactam", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_meropenem", "Meropenem", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_doxy", "Doxycycline", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R")
+            )
+        ),
+        TestDefinition(
+            id = "test_culture_blood",
+            code = "CULTURE_BLOOD",
+            name = "Blood Culture & Sensitivity (Aerobic)",
+            category = "Microbiology",
+            tubeType = TubeType.OTHER,
+            price = 950.0,
+            parameters = listOf(
+                TestParameter("bcul_specimen", "Specimen Type", "-", ParameterInputType.TEXT, textReference = "Venous Blood Bottle"),
+                TestParameter("bcul_incubation", "Incubation Period", "-", ParameterInputType.TEXT, textReference = "Automated 5 Days"),
+                TestParameter("bcul_gram", "Gram Stain Finding", "-", ParameterInputType.TEXT, textReference = "No Bacteria Seen"),
+                TestParameter("bcul_growth", "Culture Growth Result", "-", ParameterInputType.TEXT, textReference = "Sterile / No Growth"),
+                TestParameter("bcul_organism", "Organism Isolated", "-", ParameterInputType.TEXT, textReference = "Nil"),
+                TestParameter("abx_amoxclav", "Amoxicillin + Clavulanic Acid", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_cipro", "Ciprofloxacin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_cefixime", "Cefixime / Ceftriaxone", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_amikacin", "Amikacin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_gentamicin", "Gentamicin", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_piptaz", "Piperacillin + Tazobactam", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_meropenem", "Meropenem", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R"),
+                TestParameter("abx_doxy", "Doxycycline", "CLSI", ParameterInputType.TEXT, textReference = "S / I / R")
+            )
+        ),
+        TestDefinition(
+            id = "test_semen",
+            code = "SEMEN",
+            name = "Semen Analysis (WHO 2021)",
+            category = "Clinical Pathology",
+            tubeType = TubeType.OTHER,
+            price = 500.0,
+            parameters = listOf(
+                TestParameter("sem_abstain", "Abstinence Period", "Days", ParameterInputType.NUMERIC, 2.0, 7.0, 2.0, 7.0),
+                TestParameter("sem_vol", "Ejaculate Volume", "mL", ParameterInputType.NUMERIC, 1.4, 6.0, 1.4, 6.0),
+                TestParameter("sem_liq", "Liquefaction Time", "min", ParameterInputType.NUMERIC, 15.0, 60.0, 15.0, 60.0),
+                TestParameter("sem_ph", "Reaction (pH)", "-", ParameterInputType.NUMERIC, 7.2, 8.0, 7.2, 8.0),
+                TestParameter("sem_count", "Sperm Concentration", "million/mL", ParameterInputType.NUMERIC, 16.0, 200.0, 16.0, 200.0),
+                TestParameter("sem_prog", "Progressive Motility (PR)", "%", ParameterInputType.NUMERIC, 30.0, 100.0, 30.0, 100.0),
+                TestParameter("sem_total_mot", "Total Motility (PR + NP)", "%", ParameterInputType.NUMERIC, 42.0, 100.0, 42.0, 100.0),
+                TestParameter("sem_morph", "Normal Morphology", "%", ParameterInputType.NUMERIC, 4.0, 100.0, 4.0, 100.0),
+                TestParameter("sem_pus", "Pus Cells / Round Cells", "/HPF", ParameterInputType.NUMERIC, 0.0, 5.0, 0.0, 5.0),
+                TestParameter("sem_imp", "Clinical Impression", "-", ParameterInputType.TEXT, textReference = "Normozoospermia")
+            )
+        ),
+        TestDefinition(
+            id = "test_histo",
+            code = "HISTO",
+            name = "Histopathology / Biopsy Descriptive Report",
+            category = "Histopathology",
+            tubeType = TubeType.OTHER,
+            price = 1200.0,
+            parameters = listOf(
+                TestParameter("desc_specimen", "Specimen / Biopsy Site", "-", ParameterInputType.TEXT, textReference = "Descriptive"),
+                TestParameter("desc_gross", "Gross Examination", "-", ParameterInputType.TEXT, textReference = "Descriptive"),
+                TestParameter("desc_micro", "Microscopic Examination", "-", ParameterInputType.TEXT, textReference = "Descriptive"),
+                TestParameter("desc_stain", "Staining / IHC Performed", "-", ParameterInputType.TEXT, textReference = "H&E Routine"),
+                TestParameter("desc_impression", "Final Pathological Diagnosis / Impression", "-", ParameterInputType.TEXT, textReference = "Descriptive")
+            )
+        )
     )
 
     fun demoDoctors(): List<Doctor> = listOf(

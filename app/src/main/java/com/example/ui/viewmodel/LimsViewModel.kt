@@ -350,6 +350,27 @@ class LimsViewModel(
         }
     }
 
+    fun rejectSample(orderId: String, reason: String) {
+        launchSafe("Sample marked Rejected ($reason) — Recollection pending") {
+            repository.rejectSample(orderId, reason)
+        }
+    }
+
+    fun markSampleRecollected(orderId: String) {
+        launchSafe("Fresh sample marked Recollected") {
+            repository.markSampleRecollected(orderId)
+        }
+    }
+
+    fun installClinicalTemplates() {
+        launchSafe("Culture, Semen & Histopathology templates installed") {
+            val existingIds = tests.value.map { it.id }.toSet()
+            com.example.data.DefaultLabCatalog.advancedClinicalTemplates()
+                .filter { it.id !in existingIds }
+                .forEach { repository.upsertTest(it) }
+        }
+    }
+
     fun collectDue(orderId: String, amount: Double, mode: PaymentMode) {
         launchSafe("Payment of ₹${amount.toInt()} synced") {
             repository.collectBalancePayment(orderId, amount, mode)

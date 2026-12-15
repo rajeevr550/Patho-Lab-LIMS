@@ -20,6 +20,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,7 +30,7 @@ import com.example.ui.components.AbnormalFlagBadge
 import com.example.ui.components.TubeTypeBadge
 import com.example.ui.theme.*
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TestResultEntryScreen(
     order: LabOrder,
@@ -264,7 +265,67 @@ fun TestResultEntryScreen(
 
                         HorizontalDivider()
 
-                        test.parameters.forEach { param ->
+                        val isCulture = remember(test) { ClinicalInsightsHelper.isCultureTest(test) }
+                        val isDescriptive = remember(test) { ClinicalInsightsHelper.isDescriptiveTest(test) }
+
+                        if (canEdit && isCulture) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                AssistChip(
+                                    onClick = {
+                                        val preset = ClinicalInsightsHelper.cultureSterilePreset(test)
+                                        paramValuesState[test.id] = currentValues + preset
+                                    },
+                                    label = { Text("Preset: Sterile / No Growth (48h)") },
+                                    modifier = Modifier.testTag("culture_preset_sterile_${test.code}")
+                                )
+                                AssistChip(
+                                    onClick = {
+                                        val preset = ClinicalInsightsHelper.cultureEcoliPreset(test)
+                                        paramValuesState[test.id] = currentValues + preset
+                                    },
+                                    label = { Text("Preset: E. coli Growth + Antibiogram") },
+                                    modifier = Modifier.testTag("culture_preset_ecoli_${test.code}")
+                                )
+                            }
+                        } else if (canEdit && isDescriptive) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                AssistChip(
+                                    onClick = {
+                                        val preset = ClinicalInsightsHelper.descriptiveBiopsyPreset()
+                                        paramValuesState[test.id] = currentValues + preset
+                                    },
+                                    label = { Text("Load Benign Biopsy Template") },
+                                    modifier = Modifier.testTag("desc_preset_biopsy_${test.code}")
+                                )
+                            }
+                        }
+
+                        test.parameters.forEachIndexed { paramIdx, param ->
+                            val isAbx = ClinicalInsightsHelper.isAntibioticParam(param)
+                            val isDesc = ClinicalInsightsHelper.isDescriptiveParam(param)
+                            val isFirstAbx = isAbx && test.parameters.indexOfFirst { ClinicalInsightsHelper.isAntibioticParam(it) } == paramIdx
+                            if (isFirstAbx) {
+                                Surface(
+                                    color = TealPrimaryContainer.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "ANTIBIOGRAM / SENSITIVITY (Tap S = Sensitive • I = Intermediate • R = Resistant • N/T)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TealOnPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                             val rawVal = currentValues[param.id].orEmpty()
                             val flag = param.evaluateFlag(rawVal, order.patientAge, order.patientGender)
                             val criticalLevel = ClinicalInsightsHelper.evaluateCritical(param, rawVal)
@@ -382,63 +443,131 @@ fun TestResultEntryScreen(
                                     AbnormalFlagBadge(flag = flag)
                                 }
 
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = rawVal,
-                                        readOnly = !canEdit,
-                                        onValueChange = { newText ->
-                                            if (!canEdit) return@OutlinedTextField
-                                            val updatedMap = currentValues.toMutableMap().apply {
-                                                put(param.id, newText)
-                                            }
-                                            val updatedOverrides = if (isAutoParam) {
-                                                overridden + param.id
-                                            } else {
-                                                overridden
-                                            }
-                                            overriddenState[test.id] = updatedOverrides
-                                            paramValuesState[test.id] = LabAutoCalculator.applyAutoCalculations(
-                                                testCode = test.code,
-                                                currentValues = updatedMap,
-                                                overriddenParamIds = updatedOverrides
-                                            )
-                                        },
-                                        placeholder = { Text(if (param.inputType == ParameterInputType.NUMERIC) "0.0" else "Enter finding") },
-                                        suffix = {
-                                            if (param.unit.isNotBlank() && param.unit != "-") {
-                                                Text(param.unit, style = MaterialTheme.typography.labelSmall)
-                                            }
-                                        },
-                                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                            fontFamily = if (param.inputType == ParameterInputType.NUMERIC) JetBrainsMonoFamily else InterFamily,
-                                            fontWeight = if (flag != AbnormalFlag.NORMAL) FontWeight.Bold else FontWeight.Medium,
-                                            color = valueColor
-                                        ),
-                                        keyboardOptions = KeyboardOptions(
-                                            keyboardType = if (param.inputType == ParameterInputType.NUMERIC) KeyboardType.Decimal else KeyboardType.Text
-                                        ),
-                                        singleLine = true,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("param_input_${param.id}")
+                                if (isAbx) {
+                                    val normalized = rawVal.trim().uppercase()
+                                    val abxChoices = listOf(
+                                        "S" to "S (Sens)",
+                                        "I" to "I (Inter)",
+                                        "R" to "R (Res)",
+                                        "" to "N/T"
                                     )
-
-                                    if (canEdit && isAutoParam && isOverridden) {
-                                        IconButton(
-                                            onClick = {
-                                                val updatedOverrides = overridden - param.id
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        abxChoices.forEach { (code, label) ->
+                                            val isSelected = when (code) {
+                                                "S" -> normalized == "S" || normalized.startsWith("SENS")
+                                                "I" -> normalized == "I" || normalized.startsWith("INTER")
+                                                "R" -> normalized == "R" || normalized.startsWith("RES")
+                                                else -> normalized.isEmpty() || normalized == "N/T" || normalized == "NT"
+                                            }
+                                            val selectedBg = when (code) {
+                                                "S" -> FlagNormalBg
+                                                "I" -> WarningAmberBg
+                                                "R" -> FlagHighBg
+                                                else -> MaterialTheme.colorScheme.surfaceVariant
+                                            }
+                                            val selectedFg = when (code) {
+                                                "S" -> FlagNormalGreen
+                                                "I" -> WarningAmber
+                                                "R" -> FlagHighRed
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                            FilterChip(
+                                                selected = isSelected,
+                                                enabled = canEdit,
+                                                onClick = {
+                                                    if (!canEdit) return@FilterChip
+                                                    val updatedMap = currentValues.toMutableMap().apply {
+                                                        put(param.id, code)
+                                                    }
+                                                    paramValuesState[test.id] = updatedMap
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = selectedBg,
+                                                    selectedLabelColor = selectedFg
+                                                ),
+                                                label = {
+                                                    Text(
+                                                        text = label,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("abx_${param.id}_${code.ifEmpty { "nt" }}")
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        OutlinedTextField(
+                                            value = rawVal,
+                                            readOnly = !canEdit,
+                                            onValueChange = { newText ->
+                                                if (!canEdit) return@OutlinedTextField
+                                                val updatedMap = currentValues.toMutableMap().apply {
+                                                    put(param.id, newText)
+                                                }
+                                                val updatedOverrides = if (isAutoParam) {
+                                                    overridden + param.id
+                                                } else {
+                                                    overridden
+                                                }
                                                 overriddenState[test.id] = updatedOverrides
                                                 paramValuesState[test.id] = LabAutoCalculator.applyAutoCalculations(
                                                     testCode = test.code,
-                                                    currentValues = currentValues,
+                                                    currentValues = updatedMap,
                                                     overriddenParamIds = updatedOverrides
                                                 )
+                                            },
+                                            placeholder = {
+                                                Text(
+                                                    when {
+                                                        isDesc -> "Enter clinical / microscopic findings..."
+                                                        param.inputType == ParameterInputType.NUMERIC -> "0.0"
+                                                        else -> "Enter finding"
+                                                    }
+                                                )
+                                            },
+                                            suffix = {
+                                                if (!isDesc && param.unit.isNotBlank() && param.unit != "-") {
+                                                    Text(param.unit, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            },
+                                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                                fontFamily = if (param.inputType == ParameterInputType.NUMERIC) JetBrainsMonoFamily else InterFamily,
+                                                fontWeight = if (flag != AbnormalFlag.NORMAL) FontWeight.Bold else FontWeight.Medium,
+                                                color = valueColor
+                                            ),
+                                            keyboardOptions = KeyboardOptions(
+                                                keyboardType = if (param.inputType == ParameterInputType.NUMERIC) KeyboardType.Decimal else KeyboardType.Text
+                                            ),
+                                            singleLine = !isDesc,
+                                            minLines = if (isDesc) 3 else 1,
+                                            maxLines = if (isDesc) 8 else 1,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("param_input_${param.id}")
+                                        )
+
+                                        if (canEdit && isAutoParam && isOverridden) {
+                                            IconButton(
+                                                onClick = {
+                                                    val updatedOverrides = overridden - param.id
+                                                    overriddenState[test.id] = updatedOverrides
+                                                    paramValuesState[test.id] = LabAutoCalculator.applyAutoCalculations(
+                                                        testCode = test.code,
+                                                        currentValues = currentValues,
+                                                        overriddenParamIds = updatedOverrides
+                                                    )
+                                                }
+                                            ) {
+                                                Icon(Icons.Default.Refresh, contentDescription = "Reset to auto-calculated value")
                                             }
-                                        ) {
-                                            Icon(Icons.Default.Refresh, contentDescription = "Reset to auto-calculated value")
                                         }
                                     }
                                 }

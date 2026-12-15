@@ -741,6 +741,92 @@
           ]
         },
         {
+          id: 't_culture_urine',
+          code: 'CULTURE-U',
+          name: 'Urine Culture & Sensitivity (C/S + Antibiogram)',
+          category: 'Microbiology',
+          price: 650,
+          tube: 'Urine',
+          isPackage: false,
+          params: [
+            { key: 'cu_specimen', name: 'Specimen Type', unit: '', textNormal: 'Mid-Stream Clean Catch Urine' },
+            { key: 'cu_incubation', name: 'Culture Method / Incubation', unit: '', textNormal: 'Aerobic Culture at 37°C for 48 hrs' },
+            { key: 'cu_growth', name: 'Culture Result / Growth', unit: '', textNormal: 'No Significant Bacterial Growth' },
+            { key: 'cu_organism', name: 'Organism Isolated', unit: '', textNormal: 'Nil (Sterile)' },
+            { key: 'cu_colony', name: 'Colony Count', unit: 'CFU/mL', textNormal: 'Not Applicable' },
+            { key: 'cu_gram', name: 'Gram Stain / Microscopy', unit: '', textNormal: 'No bacteria / pus cells seen' },
+            { key: 'abx_amoxclav', name: 'Amoxicillin + Clavulanic Acid', unit: '', abx: true },
+            { key: 'abx_cipro', name: 'Ciprofloxacin', unit: '', abx: true },
+            { key: 'abx_nitro', name: 'Nitrofurantoin', unit: '', abx: true },
+            { key: 'abx_cefixime', name: 'Cefixime / Ceftriaxone', unit: '', abx: true },
+            { key: 'abx_amikacin', name: 'Amikacin', unit: '', abx: true },
+            { key: 'abx_gentamicin', name: 'Gentamicin', unit: '', abx: true },
+            { key: 'abx_meropenem', name: 'Meropenem', unit: '', abx: true },
+            { key: 'abx_piptaz', name: 'Piperacillin + Tazobactam', unit: '', abx: true },
+            { key: 'abx_norflox', name: 'Norfloxacin / Ofloxacin', unit: '', abx: true },
+            { key: 'abx_doxy', name: 'Doxycycline', unit: '', abx: true }
+          ]
+        },
+        {
+          id: 't_culture_blood',
+          code: 'CULTURE-B',
+          name: 'Blood Culture & Sensitivity (Aerobic + Antibiogram)',
+          category: 'Microbiology',
+          price: 950,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'cb_specimen', name: 'Specimen Type', unit: '', textNormal: 'Venous Blood (Aerobic Bottle)' },
+            { key: 'cb_incubation', name: 'Incubation Period', unit: '', textNormal: '5 Days Automated Aerobic' },
+            { key: 'cb_growth', name: 'Culture Result', unit: '', textNormal: 'No Growth after 5 days' },
+            { key: 'cb_organism', name: 'Organism Isolated', unit: '', textNormal: 'Nil (Sterile)' },
+            { key: 'abx_amoxclav', name: 'Amoxicillin + Clavulanic Acid', unit: '', abx: true },
+            { key: 'abx_cipro', name: 'Ciprofloxacin', unit: '', abx: true },
+            { key: 'abx_cefixime', name: 'Ceftriaxone / Cefotaxime', unit: '', abx: true },
+            { key: 'abx_amikacin', name: 'Amikacin', unit: '', abx: true },
+            { key: 'abx_gentamicin', name: 'Gentamicin', unit: '', abx: true },
+            { key: 'abx_meropenem', name: 'Meropenem', unit: '', abx: true },
+            { key: 'abx_piptaz', name: 'Piperacillin + Tazobactam', unit: '', abx: true },
+            { key: 'abx_doxy', name: 'Doxycycline / Vancomycin', unit: '', abx: true }
+          ]
+        },
+        {
+          id: 't_semen',
+          code: 'SEMEN',
+          name: 'Semen Analysis (WHO 2021 Criteria)',
+          category: 'Clinical Pathology',
+          price: 500,
+          tube: 'Urine',
+          isPackage: false,
+          params: [
+            { key: 'sem_vol', name: 'Volume', unit: 'mL', minM: 1.4, maxM: 6.0, minF: 1.4, maxF: 6.0 },
+            { key: 'sem_ph', name: 'pH', unit: '', minM: 7.2, maxM: 8.0, minF: 7.2, maxF: 8.0 },
+            { key: 'sem_liq', name: 'Liquefaction Time', unit: 'mins', minM: 15, maxM: 60, minF: 15, maxF: 60 },
+            { key: 'sem_conc', name: 'Sperm Concentration', unit: 'Million/mL', minM: 16, maxM: 250, minF: 16, maxF: 250 },
+            { key: 'sem_mot_prog', name: 'Progressive Motility (PR)', unit: '%', minM: 30, maxM: 100, minF: 30, maxF: 100 },
+            { key: 'sem_mot_tot', name: 'Total Motility (PR + NP)', unit: '%', minM: 42, maxM: 100, minF: 42, maxF: 100 },
+            { key: 'sem_morph', name: 'Normal Morphology', unit: '%', minM: 4, maxM: 100, minF: 4, maxF: 100 },
+            { key: 'sem_pus', name: 'Pus Cells / Leucocytes', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 },
+            { key: 'sem_imp', name: 'Microscopic Impression', unit: '', textNormal: 'Normozoospermia' }
+          ]
+        },
+        {
+          id: 't_histo',
+          code: 'HISTO',
+          name: 'Histopathology / Biopsy Descriptive Report',
+          category: 'Histopathology',
+          price: 1200,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'desc_specimen', name: 'Specimen & Clinical History', unit: '', descriptive: true, textNormal: 'Received in 10% Formalin' },
+            { key: 'desc_gross', name: 'Gross / Macroscopic Examination', unit: '', descriptive: true, textNormal: 'Describe size, color, consistency' },
+            { key: 'desc_micro', name: 'Microscopic Examination', unit: '', descriptive: true, textNormal: 'Describe tissue architecture & cellularity' },
+            { key: 'desc_stain', name: 'Stains Performed', unit: '', descriptive: true, textNormal: 'Routine H&E Stain' },
+            { key: 'desc_impression', name: 'Final Impression / Diagnosis', unit: '', descriptive: true, textNormal: 'Correlate clinically' }
+          ]
+        },
+        {
           id: 't_fullbody',
           code: 'PKG-FULL',
           name: 'Full Body Health Checkup Package',
@@ -758,6 +844,17 @@
             { key: 'fbs', name: 'Fasting Blood Sugar', unit: 'mg/dL', minM: 70, maxM: 100, minF: 70, maxF: 100 }
           ]
         }
+      ];
+
+      const ADVANCED_CLINICAL_TEST_IDS = ['t_culture_urine', 't_culture_blood', 't_semen', 't_histo'];
+      const REJECTION_REASONS_WEB = [
+        'Hemolyzed Sample',
+        'Clotted EDTA Vial',
+        'Insufficient Quantity (QNS)',
+        'Wrong Tube / Anticoagulant',
+        'Lipemic / Turbid Sample',
+        'Unlabeled / ID Mismatch',
+        'Leaked / Damaged Container'
       ];
 
       function createDefaultLab(name, branches, seedDemo) {
@@ -978,6 +1075,17 @@
         if (lab.settings.features.patients === undefined) lab.settings.features.patients = true;
         if (lab.settings.defaultLetterhead === undefined) {
           lab.settings.defaultLetterhead = true;
+        }
+        if (!lab.settings.clinicalTemplatesSeeded) {
+          lab.tests = lab.tests || [];
+          const existingIds = new Set(lab.tests.map(t => t.id));
+          ADVANCED_CLINICAL_TEST_IDS.forEach(tid => {
+            if (!existingIds.has(tid)) {
+              const def = DEFAULT_TESTS.find(t => t.id === tid);
+              if (def) lab.tests.push(JSON.parse(JSON.stringify(def)));
+            }
+          });
+          lab.settings.clinicalTemplatesSeeded = true;
         }
         if (db.adminPin === undefined) db.adminPin = '';
       }
@@ -1326,6 +1434,185 @@
         return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
       }
 
+      function isCultureTestWeb(test) {
+        if (!test) return false;
+        return (test.category || '').toLowerCase() === 'microbiology' ||
+          (test.code || '').toUpperCase().includes('CULTURE') ||
+          (test.params || []).some(p => p.abx || (p.key || '').startsWith('abx_'));
+      }
+
+      function isDescriptiveTestWeb(test) {
+        if (!test) return false;
+        return (test.category || '').toLowerCase().includes('histopath') ||
+          (test.code || '').toUpperCase().includes('HISTO') ||
+          (test.params || []).some(p => p.descriptive || (p.key || '').startsWith('desc_'));
+      }
+
+      function isAbxParamWeb(p) {
+        return Boolean(p && (p.abx || (p.key || '').startsWith('abx_')));
+      }
+
+      function getCulturePresetWeb(test, mode) {
+        const vals = {};
+        const isBlood = (test.code || '').toUpperCase().includes('BLOOD');
+        (test.params || []).forEach(p => {
+          const k = p.key || '';
+          if (mode === 'sterile') {
+            if (k.endsWith('specimen')) vals[k] = isBlood ? 'Venous Blood (Aerobic Bottle)' : 'Mid-Stream Clean Catch Urine';
+            else if (k.endsWith('incubation')) vals[k] = 'Aerobic Incubation at 37°C for 48 Hours';
+            else if (k.endsWith('growth')) vals[k] = 'No Significant Bacterial Growth Isolated after 48 hrs of incubation';
+            else if (k.endsWith('organism')) vals[k] = 'Nil (Sterile)';
+            else if (k.endsWith('colony')) vals[k] = 'Not Applicable';
+            else if (k.endsWith('gram')) vals[k] = 'No bacteria / pus cells seen';
+            else if (isAbxParamWeb(p)) vals[k] = '';
+          } else {
+            if (k.endsWith('specimen')) vals[k] = isBlood ? 'Venous Blood (Aerobic Bottle)' : 'Mid-Stream Clean Catch Urine';
+            else if (k.endsWith('incubation')) vals[k] = 'Aerobic Culture on CLED / MacConkey Agar (37°C, 24–48 hrs)';
+            else if (k.endsWith('growth')) vals[k] = 'Significant Pure Bacterial Growth Isolated';
+            else if (k.endsWith('organism')) vals[k] = 'Escherichia coli (E. coli)';
+            else if (k.endsWith('colony')) vals[k] = '> 100,000 CFU/mL (Significant Bacteriuria)';
+            else if (k.endsWith('gram')) vals[k] = 'Gram-negative bacilli seen';
+            else if (k === 'abx_amoxclav') vals[k] = 'I';
+            else if (k === 'abx_cipro') vals[k] = 'R';
+            else if (k === 'abx_nitro') vals[k] = 'S';
+            else if (k === 'abx_cefixime') vals[k] = 'R';
+            else if (k === 'abx_amikacin') vals[k] = 'S';
+            else if (k === 'abx_gentamicin') vals[k] = 'S';
+            else if (k === 'abx_meropenem') vals[k] = 'S';
+            else if (k === 'abx_piptaz') vals[k] = 'S';
+            else if (k === 'abx_norflox') vals[k] = 'R';
+            else if (k === 'abx_doxy') vals[k] = 'I';
+          }
+        });
+        return vals;
+      }
+
+      function getDescriptiveBiopsyPresetWeb() {
+        return {
+          desc_specimen: 'Excision biopsy specimen received in 10% neutral buffered formalin.',
+          desc_gross: 'Received single greyish-white soft tissue piece measuring 1.4 x 1.0 x 0.6 cm. Cut surface is firm, homogeneous, and grey-white. Entire tissue submitted for processing.',
+          desc_micro: 'H&E stained sections show stratified squamous epithelium with underlying fibrocollagenous stroma showing mild chronic inflammatory cell infiltrate composed of lymphocytes and plasma cells. No cellular atypia, dysplasia, or evidence of malignancy seen.',
+          desc_stain: 'H&E (Routine); Special stains not required.',
+          desc_impression: 'BENIGN CHRONIC NON-SPECIFIC INFLAMMATION. NEGATIVE FOR MALIGNANCY.'
+        };
+      }
+
+      function getActiveRejectionWeb(order) {
+        const list = (order && Array.isArray(order.rejections)) ? order.rejections : [];
+        if (!list.length) return null;
+        const latest = list[list.length - 1];
+        return latest && !latest.recollectedAt ? latest : null;
+      }
+
+      function buildWhatsAppRecollectionUrl(lab, order, reason) {
+        const text = [
+          `*${lab.settings.labName} — Sample Recollection Request*`,
+          `Dear ${fullPatientName(order)},`,
+          `Your sample (*${order.sampleId}*) requires a fresh recollection due to: *${reason}*.`,
+          `Please visit *${order.branch}* (or reply for free Home Recollection) so we can deliver an accurate report promptly.`,
+          `Contact: ${lab.settings.phone}`
+        ].join('\n');
+        const num = String(order.mobile || '').replace(/\D/g, '');
+        const phone = num.length === 10 ? '91' + num : num;
+        return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+      }
+
+      function renderTestReportSectionHtml(test, entry, gender) {
+        const values = (entry && entry.values) || {};
+        if (isDescriptiveTestWeb(test)) {
+          return `
+            <div class="space-y-2">
+              ${(test.params || []).map(p => {
+                const raw = String(values[p.key] || '').trim();
+                const isImp = (p.key || '').toLowerCase().includes('impression') || (p.name || '').toLowerCase().includes('impression');
+                return `
+                  <div class="rounded-lg border ${isImp ? 'border-brand-600 bg-teal-50/70' : 'border-slate-200 bg-white'} p-2.5">
+                    <div class="text-[10px] font-bold uppercase tracking-wider ${isImp ? 'text-brand-800' : 'text-slate-500'} mb-1">${escapeHtml(p.name)}</div>
+                    <div class="text-xs text-slate-900 whitespace-pre-line ${isImp ? 'font-bold' : ''}">${escapeHtml(raw || 'Pending')}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+        if (isCultureTestWeb(test)) {
+          const generalParams = (test.params || []).filter(p => !isAbxParamWeb(p));
+          const abxParams = (test.params || []).filter(p => isAbxParamWeb(p));
+          const testedAbx = abxParams
+            .map(p => ({ p, code: String(values[p.key] || '').trim().toUpperCase() }))
+            .filter(x => x.code && x.code !== 'N/T' && x.code !== 'NT');
+          return `
+            <table class="w-full text-xs border-collapse mb-2">
+              <tbody class="divide-y divide-slate-100">
+                ${generalParams.map(p => {
+                  const val = String(values[p.key] || '').trim() || '—';
+                  const bold = (p.key || '').endsWith('organism') || (p.key || '').endsWith('growth');
+                  return `
+                    <tr>
+                      <td class="py-1.5 px-2 font-semibold text-slate-600 w-48">${escapeHtml(p.name)}</td>
+                      <td class="py-1.5 px-2 text-slate-900 ${bold ? 'font-bold' : ''}">${escapeHtml(val)}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+            ${testedAbx.length ? `
+              <div class="mt-2 border border-slate-200 rounded-lg overflow-hidden">
+                <div class="bg-slate-100 px-2.5 py-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-700">
+                  <span>Antibiotic Sensitivity / Antibiogram (CLSI)</span>
+                  <span>Interpretation</span>
+                </div>
+                <table class="w-full text-xs border-collapse">
+                  <tbody class="divide-y divide-slate-100">
+                    ${testedAbx.map(({ p, code }) => {
+                      const isS = code === 'S' || code.startsWith('SENS');
+                      const isI = code === 'I' || code.startsWith('INTER');
+                      const badge = isS
+                        ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">SENSITIVE (S)</span>`
+                        : (isI
+                          ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">INTERMEDIATE (I)</span>`
+                          : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">RESISTANT (R)</span>`);
+                      return `
+                        <tr>
+                          <td class="py-1.5 px-2.5 font-medium text-slate-800">${escapeHtml(p.name)}</td>
+                          <td class="py-1.5 px-2.5 text-right">${badge}</td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : ''}
+          `;
+        }
+        return `
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-300 text-slate-600">
+                <th class="py-1.5 px-2 text-left">Test Description / Investigation</th>
+                <th class="py-1.5 px-2 text-left">Result / Observed Value</th>
+                <th class="py-1.5 px-2 text-left">Units</th>
+                <th class="py-1.5 px-2 text-left">Biological Ref. Interval</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${(test.params || []).map(p => {
+                const val = values[p.key] || '—';
+                const fl = evaluateFlag(p, val, gender);
+                return `
+                  <tr>
+                    <td class="py-1.5 px-2 font-medium">${escapeHtml(p.name)}</td>
+                    <td class="py-1.5 px-2 ${fl.cls}">${escapeHtml(val)} ${fl.flag ? `<span class="text-[10px] px-1 py-0.5 rounded ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : ''}</td>
+                    <td class="py-1.5 px-2 text-slate-600">${escapeHtml(p.unit)}</td>
+                    <td class="py-1.5 px-2 text-slate-600 font-mono">${escapeHtml(formatRefRange(p, gender))}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
       // --- Rendering ---
       function render() {
         const lab = activeLab();
@@ -1563,6 +1850,7 @@
                     const tubes = getTestTubes(lab, o.testIds);
                     const tat = computeTatWeb(o);
                     const crits = collectOrderCriticalFindings(lab, o);
+                    const activeRej = getActiveRejectionWeb(o);
                     return `
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-3">
@@ -1577,6 +1865,7 @@
                           <div class="font-semibold text-slate-900">${escapeHtml(fullPatientName(o))}</div>
                           <div class="text-xs text-slate-500">${o.age}Y / ${escapeHtml(o.gender)} • ${escapeHtml(o.mobile)}</div>
                           ${crits.length ? `<span class="inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded bg-red-600 text-white font-bold">CRITICAL ALERT (${crits.length})</span>` : ''}
+                          ${activeRej ? `<span class="inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded bg-rose-50 border border-rose-500 text-rose-700 font-bold">REJECTED: ${escapeHtml(activeRej.reason)}</span>` : ''}
                         </td>
                         <td class="px-4 py-3 max-w-xs">
                           <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(testNames)}</div>
@@ -2088,15 +2377,21 @@
       }
 
       function renderSampleQueue(lab) {
-        const orders = filteredOrders().filter(o => ui.sampleStatusFilter === 'ALL' || o.status === ui.sampleStatusFilter)
-          .slice().sort((a, b) => b.createdAt - a.createdAt);
+        const allBranch = filteredOrders();
+        const rejectedCount = allBranch.filter(o => Boolean(getActiveRejectionWeb(o))).length;
+        const orders = allBranch.filter(o => {
+          if (ui.sampleStatusFilter === 'ALL') return true;
+          if (ui.sampleStatusFilter === 'REJECTED') return Boolean(getActiveRejectionWeb(o));
+          return o.status === ui.sampleStatusFilter;
+        }).slice().sort((a, b) => b.createdAt - a.createdAt);
 
         return `
           ${renderBranchFilterBar(lab)}
           <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-4">
-            <button data-status-filter="ALL" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border ${ui.sampleStatusFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">All (${filteredOrders().length})</button>
+            <button data-status-filter="ALL" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold border ${ui.sampleStatusFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}">All (${allBranch.length})</button>
+            <button data-status-filter="REJECTED" class="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-bold border ${ui.sampleStatusFilter === 'REJECTED' ? 'bg-rose-600 text-white border-rose-600' : (rejectedCount > 0 ? 'bg-rose-50 text-rose-700 border-rose-300' : 'bg-white text-slate-600 border-slate-200')}">Rejected / Recollect (${rejectedCount})</button>
             ${STATUS_FLOW.map(st => {
-              const cnt = filteredOrders().filter(o => o.status === st).length;
+              const cnt = allBranch.filter(o => o.status === st).length;
               return `<button data-status-filter="${st}" class="whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold border ${ui.sampleStatusFilter === st ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200'}">${st} (${cnt})</button>`;
             }).join('')}
           </div>
@@ -2106,9 +2401,22 @@
               const tubes = getTubeTestGroups(lab, o.testIds);
               const idx = STATUS_FLOW.indexOf(o.status);
               const nextStatus = idx >= 0 && idx < STATUS_FLOW.length - 1 ? STATUS_FLOW[idx + 1] : null;
+              const activeRej = getActiveRejectionWeb(o);
+              const rejHistory = Array.isArray(o.rejections) ? o.rejections : [];
               return `
-                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between gap-3">
+                <div class="bg-white rounded-xl border ${activeRej ? 'border-rose-500 ring-1 ring-rose-200' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between gap-3">
                   <div>
+                    ${activeRej ? `
+                      <div class="mb-3 p-2.5 rounded-lg bg-rose-50 border border-rose-400 text-rose-900 space-y-1.5">
+                        <div class="text-[11px] font-extrabold uppercase tracking-wide text-rose-700">⚠ SAMPLE REJECTED — RECOLLECTION PENDING</div>
+                        <div class="text-xs font-semibold">${escapeHtml(activeRej.reason)}${activeRej.note ? ` • ${escapeHtml(activeRej.note)}` : ''}</div>
+                        <div class="text-[10px] text-rose-700">Logged: ${formatDateTime(activeRej.rejectedAt)}</div>
+                        <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                          <a href="${buildWhatsAppRecollectionUrl(lab, o, activeRej.reason)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">WhatsApp Recollect</a>
+                          <button data-mark-recollected="${o.id}" class="px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold">✓ Mark Recollected</button>
+                        </div>
+                      </div>
+                    ` : ''}
                     <div class="flex items-start justify-between gap-2">
                       <div>
                         <span class="font-mono text-sm font-bold text-brand-800">${escapeHtml(o.sampleId)}</span>
@@ -2130,11 +2438,18 @@
                           <span>${formatDateTime(log.at)}</span>
                         </div>
                       `).join('')}
+                      ${rejHistory.slice(-2).map(r => `
+                        <div class="text-[11px] ${r.recollectedAt ? 'text-emerald-700' : 'text-rose-700'} flex justify-between font-medium">
+                          <span>${r.recollectedAt ? '✓ Recollected' : '✕ Rejected'}: ${escapeHtml(r.reason)}</span>
+                          <span>${formatDateTime(r.recollectedAt || r.rejectedAt)}</span>
+                        </div>
+                      `).join('')}
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 pt-2 border-t border-slate-100 flex-wrap">
                     ${nextStatus ? `<button data-advance-order="${o.id}" class="flex-1 py-2 px-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Mark: ${nextStatus}</button>` : ''}
                     <button data-print-labels="${o.id}" class="px-2.5 py-2 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-semibold">Vial Barcode</button>
+                    ${o.status !== 'Delivered' ? `<button data-open-reject="${o.id}" class="px-2.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold">Reject</button>` : ''}
                     <button data-enter-result="${o.id}" class="px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">Results</button>
                   </div>
                 </div>
@@ -2231,52 +2546,119 @@
                 if (!test) return '';
                 const existing = (order.results && order.results[tid]) || { values: {}, notes: '' };
                 const computed = runAutoCalculations(test.code, existing.values || {}, ui.resultOverrides[tid]);
+                const isCulture = isCultureTestWeb(test);
+                const isDesc = isDescriptiveTestWeb(test);
                 return `
                   <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h3 class="font-bold text-slate-900 text-sm">${escapeHtml(test.name)}</h3>
                         <p class="text-[11px] text-slate-500">${escapeHtml(test.category)} • Sample: ${escapeHtml(test.tube)}</p>
                       </div>
-                      ${['LFT', 'LIPID', 'CBC'].includes(test.code) ? `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 font-semibold">Auto-Calc ON</span>` : ''}
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        ${['LFT', 'LIPID', 'CBC'].includes(test.code) ? `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 font-semibold">Auto-Calc ON</span>` : ''}
+                        ${isCulture ? `
+                          <button data-culture-preset="sterile" data-preset-test="${tid}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Preset: Sterile (48h)</button>
+                          <button data-culture-preset="ecoli" data-preset-test="${tid}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold">Preset: E. coli + Antibiogram</button>
+                        ` : ''}
+                        ${isDesc ? `
+                          <button data-desc-preset="biopsy" data-preset-test="${tid}" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-[11px] font-semibold">Load Benign Biopsy Template</button>
+                        ` : ''}
+                      </div>
                     </div>
-                    <div class="overflow-x-auto">
-                      <table class="w-full text-sm">
-                        <thead class="text-xs text-slate-500 uppercase bg-slate-50/50 border-b border-slate-100">
-                          <tr>
-                            <th class="px-4 py-2 text-left">Parameter & Delta Check</th>
-                            <th class="px-4 py-2 text-left">Observed Value</th>
-                            <th class="px-4 py-2 text-left">Flag</th>
-                            <th class="px-4 py-2 text-left">Unit</th>
-                            <th class="px-4 py-2 text-left">Ref. Range (${escapeHtml(order.gender)})</th>
-                          </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                          ${test.params.map(p => {
+
+                    ${isDesc ? `
+                      <div class="p-4 space-y-3">
+                        ${test.params.map(p => {
+                          const val = computed[p.key] !== undefined ? computed[p.key] : '';
+                          return `
+                            <div>
+                              <label class="block text-xs font-bold text-slate-700 mb-1">${escapeHtml(p.name)}</label>
+                              <textarea data-res-test="${tid}" data-res-key="${p.key}" data-res-multiline="1" rows="3" placeholder="${escapeHtml(p.textNormal || 'Enter findings...')}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">${escapeHtml(val)}</textarea>
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    ` : isCulture ? `
+                      <div class="p-4 space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          ${test.params.filter(p => !isAbxParamWeb(p)).map(p => {
                             const val = computed[p.key] !== undefined ? computed[p.key] : '';
-                            const fl = evaluateFlag(p, val, order.gender);
-                            const crit = evaluateCriticalWeb(p, val);
-                            const delta = findPreviousParamDeltaWeb(lab, order, tid, p.key, val);
                             return `
-                              <tr class="${crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '')}">
-                                <td class="px-4 py-2">
-                                  <div class="font-medium text-slate-800">${escapeHtml(p.name)}</div>
-                                  ${delta ? `<div class="text-[11px] text-blue-700 font-semibold">Delta (${escapeHtml(delta.dateStr)}): Prev ${escapeHtml(delta.prevVal)}${escapeHtml(delta.diffStr)}</div>` : ''}
-                                </td>
-                                <td class="px-4 py-2">
-                                  <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}" />
-                                </td>
-                                <td class="px-4 py-2">
-                                  ${crit ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">${crit}</span>` : (fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>')}
-                                </td>
-                                <td class="px-4 py-2 text-xs text-slate-600">${escapeHtml(p.unit)}</td>
-                                <td class="px-4 py-2 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
-                              </tr>
+                              <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">${escapeHtml(p.name)}</label>
+                                <input data-res-test="${tid}" data-res-key="${p.key}" data-res-multiline="1" type="text" value="${escapeHtml(val)}" placeholder="${escapeHtml(p.textNormal || 'Enter finding')}" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+                              </div>
                             `;
                           }).join('')}
-                        </tbody>
-                      </table>
-                    </div>
+                        </div>
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                          <div class="bg-brand-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-brand-800 border-b border-brand-100">
+                            Antibiotic Sensitivity / Antibiogram (Click S = Sensitive • I = Intermediate • R = Resistant • N/T)
+                          </div>
+                          <div class="divide-y divide-slate-100">
+                            ${test.params.filter(p => isAbxParamWeb(p)).map(p => {
+                              const cur = String(computed[p.key] || '').trim().toUpperCase();
+                              const choices = [
+                                { code: 'S', label: 'S (Sens)', activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                                { code: 'I', label: 'I (Inter)', activeCls: 'bg-amber-500 text-white border-amber-500' },
+                                { code: 'R', label: 'R (Res)', activeCls: 'bg-rose-600 text-white border-rose-600' },
+                                { code: '', label: 'N/T', activeCls: 'bg-slate-700 text-white border-slate-700' }
+                              ];
+                              return `
+                                <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                                  <span class="text-xs font-semibold text-slate-800">${escapeHtml(p.name)}</span>
+                                  <div class="flex items-center gap-1">
+                                    ${choices.map(c => {
+                                      const sel = c.code ? (cur === c.code) : (!cur || cur === 'N/T' || cur === 'NT');
+                                      return `<button type="button" data-abx-test="${tid}" data-abx-key="${p.key}" data-abx-val="${c.code}" class="px-2.5 py-1 rounded text-[11px] font-bold border ${sel ? c.activeCls : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'}">${c.label}</button>`;
+                                    }).join('')}
+                                  </div>
+                                </div>
+                              `;
+                            }).join('')}
+                          </div>
+                        </div>
+                      </div>
+                    ` : `
+                      <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                          <thead class="text-xs text-slate-500 uppercase bg-slate-50/50 border-b border-slate-100">
+                            <tr>
+                              <th class="px-4 py-2 text-left">Parameter & Delta Check</th>
+                              <th class="px-4 py-2 text-left">Observed Value</th>
+                              <th class="px-4 py-2 text-left">Flag</th>
+                              <th class="px-4 py-2 text-left">Unit</th>
+                              <th class="px-4 py-2 text-left">Ref. Range (${escapeHtml(order.gender)})</th>
+                            </tr>
+                          </thead>
+                          <tbody class="divide-y divide-slate-100">
+                            ${test.params.map(p => {
+                              const val = computed[p.key] !== undefined ? computed[p.key] : '';
+                              const fl = evaluateFlag(p, val, order.gender);
+                              const crit = evaluateCriticalWeb(p, val);
+                              const delta = findPreviousParamDeltaWeb(lab, order, tid, p.key, val);
+                              return `
+                                <tr class="${crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '')}">
+                                  <td class="px-4 py-2">
+                                    <div class="font-medium text-slate-800">${escapeHtml(p.name)}</div>
+                                    ${delta ? `<div class="text-[11px] text-blue-700 font-semibold">Delta (${escapeHtml(delta.dateStr)}): Prev ${escapeHtml(delta.prevVal)}${escapeHtml(delta.diffStr)}</div>` : ''}
+                                  </td>
+                                  <td class="px-4 py-2">
+                                    <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}" />
+                                  </td>
+                                  <td class="px-4 py-2">
+                                    ${crit ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">${crit}</span>` : (fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>')}
+                                  </td>
+                                  <td class="px-4 py-2 text-xs text-slate-600">${escapeHtml(p.unit)}</td>
+                                  <td class="px-4 py-2 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
+                                </tr>
+                              `;
+                            }).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    `}
                     <div class="p-3 bg-slate-50 border-t border-slate-100">
                       <input data-res-note="${tid}" type="text" value="${escapeHtml(existing.notes || '')}" placeholder="Clinical / Pathologist interpretation notes for ${escapeHtml(test.code)}..." class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs bg-white" />
                     </div>
@@ -3191,30 +3573,7 @@
                             <span>${escapeHtml(test.name)}</span>
                             <span class="text-[10px] font-semibold text-slate-600">DEPT: ${escapeHtml(test.category)} • SAMPLE: ${escapeHtml(test.tube)}</span>
                           </div>
-                          <table class="w-full text-xs border-collapse">
-                            <thead>
-                              <tr class="border-b border-slate-300 text-slate-600">
-                                <th class="py-1.5 px-2 text-left">Test Description / Investigation</th>
-                                <th class="py-1.5 px-2 text-left">Result / Observed Value</th>
-                                <th class="py-1.5 px-2 text-left">Units</th>
-                                <th class="py-1.5 px-2 text-left">Biological Ref. Interval</th>
-                              </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">
-                              ${test.params.map(p => {
-                                const val = (entry.values || {})[p.key] || '—';
-                                const fl = evaluateFlag(p, val, o.gender);
-                                return `
-                                  <tr>
-                                    <td class="py-1.5 px-2 font-medium">${escapeHtml(p.name)}</td>
-                                    <td class="py-1.5 px-2 ${fl.cls}">${escapeHtml(val)} ${fl.flag ? `<span class="text-[10px] px-1 py-0.5 rounded ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : ''}</td>
-                                    <td class="py-1.5 px-2 text-slate-600">${escapeHtml(p.unit)}</td>
-                                    <td class="py-1.5 px-2 text-slate-600 font-mono">${escapeHtml(formatRefRange(p, o.gender))}</td>
-                                  </tr>
-                                `;
-                              }).join('')}
-                            </tbody>
-                          </table>
+                          ${renderTestReportSectionHtml(test, entry, o.gender)}
                           ${entry.notes ? `<p class="text-xs text-slate-600 italic mt-1.5 px-2">Clinical Note: ${escapeHtml(entry.notes)}</p>` : ''}
                         </div>
                       `;
@@ -3372,16 +3731,7 @@
                         return `
                           <div class="mb-3">
                             <div class="font-bold text-xs uppercase bg-slate-100 px-2.5 py-1 border-l-4 border-brand-600 mb-1">${escapeHtml(test.name)}</div>
-                            <table class="w-full text-xs">
-                              <thead><tr class="border-b border-slate-300 text-slate-500"><th class="py-1 text-left">Parameter</th><th class="py-1 text-left">Value</th><th class="py-1 text-left">Unit</th><th class="py-1 text-left">Ref. Range</th></tr></thead>
-                              <tbody>
-                                ${test.params.map(p => {
-                                  const val = (entry.values || {})[p.key] || '—';
-                                  const fl = evaluateFlag(p, val, o.gender);
-                                  return `<tr class="border-b border-slate-100"><td class="py-1">${escapeHtml(p.name)}</td><td class="py-1 ${fl.cls}">${escapeHtml(val)} ${fl.flag || ''}</td><td class="py-1 text-slate-600">${escapeHtml(p.unit)}</td><td class="py-1 font-mono text-slate-600">${escapeHtml(formatRefRange(p, o.gender))}</td></tr>`;
-                                }).join('')}
-                              </tbody>
-                            </table>
+                            ${renderTestReportSectionHtml(test, entry, o.gender)}
                           </div>
                         `;
                       }).join('')}
@@ -3464,6 +3814,40 @@
                     </div>
                   </div>
                   <button type="submit" class="w-full py-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Order Changes</button>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'reject-sample') {
+          const o = lab.orders.find(x => x.id === ui.modal.orderId);
+          if (!o) return '';
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 class="font-bold text-rose-700">Reject Sample • ${escapeHtml(o.sampleId)}</h3>
+                    <p class="text-xs text-slate-500">${escapeHtml(fullPatientName(o))} (${o.age}Y / ${escapeHtml(o.gender)})</p>
+                  </div>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+                <form id="form-reject-sample" data-order-id="${o.id}" class="space-y-3 text-sm">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Standard Clinical Rejection Reason</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                      ${REJECTION_REASONS_WEB.map((r, i) => `
+                        <button type="button" data-reject-reason-pill="${escapeHtml(r)}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${i === 0 ? 'bg-rose-600 text-white border-rose-600' : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'}">${escapeHtml(r)}</button>
+                      `).join('')}
+                    </div>
+                    <input id="reject-reason-input" name="reason" required value="${escapeHtml(REJECTION_REASONS_WEB[0])}" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Optional Phlebotomy / Tube Note</label>
+                    <input name="note" type="text" placeholder="e.g. EDTA vial clotted, redraw 2ml lavender tube" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">Confirm Sample Rejection & Log Recollection</button>
                 </form>
               </div>
             </div>
@@ -3690,9 +4074,63 @@
           btnSubmitOrder.addEventListener('click', submitRegistrationOrder);
         }
 
-        // Sample filter
+        // Sample filter & Sample Rejection / Recollection Log
         document.querySelectorAll('[data-status-filter]').forEach(b => {
           b.addEventListener('click', () => { ui.sampleStatusFilter = b.getAttribute('data-status-filter'); render(); });
+        });
+        document.querySelectorAll('[data-open-reject]').forEach(b => {
+          b.addEventListener('click', () => {
+            ui.modal = { type: 'reject-sample', orderId: b.getAttribute('data-open-reject') };
+            render();
+          });
+        });
+        document.querySelectorAll('[data-reject-reason-pill]').forEach(b => {
+          b.addEventListener('click', () => {
+            const val = b.getAttribute('data-reject-reason-pill') || '';
+            const inp = document.getElementById('reject-reason-input');
+            if (inp) inp.value = val;
+            document.querySelectorAll('[data-reject-reason-pill]').forEach(x => {
+              x.classList.remove('bg-rose-600', 'text-white', 'border-rose-600');
+              x.classList.add('bg-rose-50', 'text-rose-800', 'border-rose-200');
+            });
+            b.classList.remove('bg-rose-50', 'text-rose-800', 'border-rose-200');
+            b.classList.add('bg-rose-600', 'text-white', 'border-rose-600');
+          });
+        });
+        const formRejectSample = document.getElementById('form-reject-sample');
+        if (formRejectSample) {
+          formRejectSample.addEventListener('submit', e => {
+            e.preventDefault();
+            const o = activeLab().orders.find(x => x.id === formRejectSample.getAttribute('data-order-id'));
+            if (!o) return;
+            const fd = new FormData(formRejectSample);
+            const reason = String(fd.get('reason') || '').trim() || 'Sample Quality Issue';
+            const note = String(fd.get('note') || '').trim();
+            const now = Date.now();
+            o.rejections = Array.isArray(o.rejections) ? o.rejections : [];
+            o.rejections.push({ reason, note, rejectedAt: now, recollectedAt: null });
+            o.status = 'Sample Collected';
+            o.statusLog = Array.isArray(o.statusLog) ? o.statusLog : [];
+            o.statusLog.push({ status: `Rejected (${reason})`, at: now });
+            ui.modal = null;
+            saveState();
+            render();
+          });
+        }
+        document.querySelectorAll('[data-mark-recollected]').forEach(b => {
+          b.addEventListener('click', () => {
+            const o = activeLab().orders.find(x => x.id === b.getAttribute('data-mark-recollected'));
+            if (!o) return;
+            const now = Date.now();
+            o.rejections = Array.isArray(o.rejections) ? o.rejections : [];
+            const active = o.rejections[o.rejections.length - 1];
+            if (active && !active.recollectedAt) active.recollectedAt = now;
+            o.status = 'Sample Collected';
+            o.statusLog = Array.isArray(o.statusLog) ? o.statusLog : [];
+            o.statusLog.push({ status: 'Sample Recollected', at: now });
+            saveState();
+            render();
+          });
         });
 
         // Result Entry Workbench
@@ -3711,6 +4149,49 @@
             render();
           });
         });
+        document.querySelectorAll('[data-culture-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lab = activeLab();
+            const order = lab.orders.find(o => o.id === ui.selectedOrderId);
+            const tid = btn.getAttribute('data-preset-test');
+            const test = lab.tests.find(t => t.id === tid);
+            if (!order || !test) return;
+            const preset = getCulturePresetWeb(test, btn.getAttribute('data-culture-preset'));
+            order.results = order.results || {};
+            order.results[tid] = order.results[tid] || { values: {}, notes: '' };
+            order.results[tid].values = Object.assign({}, order.results[tid].values, preset);
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-desc-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lab = activeLab();
+            const order = lab.orders.find(o => o.id === ui.selectedOrderId);
+            const tid = btn.getAttribute('data-preset-test');
+            if (!order || !tid) return;
+            order.results = order.results || {};
+            order.results[tid] = order.results[tid] || { values: {}, notes: '' };
+            order.results[tid].values = Object.assign({}, order.results[tid].values, getDescriptiveBiopsyPresetWeb());
+            saveState();
+            render();
+          });
+        });
+        document.querySelectorAll('[data-abx-test]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lab = activeLab();
+            const order = lab.orders.find(o => o.id === ui.selectedOrderId);
+            if (!order) return;
+            const tid = btn.getAttribute('data-abx-test');
+            const key = btn.getAttribute('data-abx-key');
+            const val = btn.getAttribute('data-abx-val') || '';
+            order.results = order.results || {};
+            order.results[tid] = order.results[tid] || { values: {}, notes: '' };
+            order.results[tid].values[key] = val;
+            saveState();
+            render();
+          });
+        });
         document.querySelectorAll('[data-res-test]').forEach(inp => {
           inp.addEventListener('input', () => {
             const lab = activeLab();
@@ -3719,6 +4200,7 @@
             const tid = inp.getAttribute('data-res-test');
             const key = inp.getAttribute('data-res-key');
             const isAuto = inp.getAttribute('data-is-auto') === '1';
+            const isMultiline = inp.getAttribute('data-res-multiline') === '1';
             if (isAuto) {
               ui.resultOverrides[tid] = ui.resultOverrides[tid] || {};
               ui.resultOverrides[tid][key] = inp.value.trim() !== '';
@@ -3727,13 +4209,15 @@
             order.results[tid] = order.results[tid] || { values: {}, notes: '' };
             order.results[tid].values[key] = inp.value;
             const test = lab.tests.find(x => x.id === tid);
-            if (test) {
+            if (test && !isMultiline) {
               order.results[tid].values = runAutoCalculations(test.code, order.results[tid].values, ui.resultOverrides[tid]);
             }
             saveState();
-            render();
-            const refocus = document.querySelector(`[data-res-test="${tid}"][data-res-key="${key}"]`);
-            if (refocus) { refocus.focus(); }
+            if (!isMultiline) {
+              render();
+              const refocus = document.querySelector(`[data-res-test="${tid}"][data-res-key="${key}"]`);
+              if (refocus) { refocus.focus(); }
+            }
           });
         });
         document.querySelectorAll('[data-res-note]').forEach(inp => {

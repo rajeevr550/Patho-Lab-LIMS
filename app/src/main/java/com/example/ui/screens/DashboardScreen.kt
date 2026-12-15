@@ -547,6 +547,18 @@ private fun OrderQuickCard(
                         )
                     }
                 }
+                val rejectionState = remember(order) { ClinicalInsightsHelper.getSampleRejectionState(order) }
+                if (rejectionState.isPendingRecollection) {
+                    Surface(color = FlagHighBg, shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, FlagHighRed)) {
+                        Text(
+                            text = "REJECTED: ${rejectionState.latestReason ?: "Recollect"}",
+                            color = FlagHighRed,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             Text(

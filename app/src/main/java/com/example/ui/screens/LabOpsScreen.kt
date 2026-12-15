@@ -50,6 +50,7 @@ fun LabOpsScreen(
     onDeleteExpense: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStaffRoles: () -> Unit = {},
+    onInstallClinicalTemplates: () -> Unit = {},
     currentRole: StaffRole = StaffRole.ADMIN,
     modifier: Modifier = Modifier
 ) {
@@ -110,7 +111,8 @@ fun LabOpsScreen(
                 canEdit = currentRole.canEditTestMaster,
                 canDelete = currentRole.canDeleteMasterRecords,
                 onUpsertTest = onUpsertTest,
-                onDeleteTest = onDeleteTest
+                onDeleteTest = onDeleteTest,
+                onInstallClinicalTemplates = onInstallClinicalTemplates
             )
             LabOpsTab.INVENTORY -> InventorySection(
                 inventory = inventory,
@@ -138,7 +140,8 @@ private fun TestMasterSection(
     canEdit: Boolean,
     canDelete: Boolean,
     onUpsertTest: (TestDefinition) -> Unit,
-    onDeleteTest: (String) -> Unit
+    onDeleteTest: (String) -> Unit,
+    onInstallClinicalTemplates: () -> Unit = {}
 ) {
     var search by remember { mutableStateOf("") }
     var editingTest by remember { mutableStateOf<TestDefinition?>(null) }
@@ -148,6 +151,10 @@ private fun TestMasterSection(
         val q = search.trim().lowercase()
         if (q.isEmpty()) tests
         else tests.filter { it.name.lowercase().contains(q) || it.code.lowercase().contains(q) }
+    }
+    val hasAllAdvanced = remember(tests) {
+        val ids = tests.map { it.id }.toSet()
+        listOf("test_culture_urine", "test_culture_blood", "test_semen", "test_histo").all { it in ids }
     }
 
     LazyColumn(
@@ -179,6 +186,43 @@ private fun TestMasterSection(
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Add Test")
+                    }
+                }
+            }
+        }
+
+        if (canEdit && !hasAllAdvanced) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TealPrimaryContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, TealPrimary.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                "Clinical Report Templates Ready",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = TealOnPrimaryContainer
+                            )
+                            Text(
+                                "Add Urine & Blood Culture (Antibiogram S/I/R), Semen Analysis (WHO), and Biopsy Histopathology.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TealOnPrimaryContainer
+                            )
+                        }
+                        Button(
+                            onClick = onInstallClinicalTemplates,
+                            modifier = Modifier.testTag("install_clinical_templates_button")
+                        ) {
+                            Text("Install")
+                        }
                     }
                 }
             }

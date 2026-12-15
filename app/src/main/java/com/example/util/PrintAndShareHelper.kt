@@ -94,6 +94,26 @@ object PrintAndShareHelper {
         launchWhatsApp(context, order.patientMobile, msg)
     }
 
+    fun openWhatsAppRecollectionAlert(
+        context: Context,
+        order: LabOrder,
+        reason: String,
+        settings: LabSettings
+    ) {
+        val msg = buildString {
+            appendLine("*${settings.labName}*")
+            appendLine("-------------------------")
+            appendLine("*SAMPLE RECOLLECTION REQUEST*")
+            appendLine("Dear *${order.patientName}*,")
+            appendLine("Your sample (*${order.sampleId}*) could not be processed accurately due to: *$reason*.")
+            appendLine("")
+            appendLine("To ensure 100% accurate pathology results, we kindly request a *FREE fresh sample recollection* at ${order.collectionCenter} (or reply to schedule a free home visit).")
+            appendLine("Tests: ${order.selectedTests.joinToString(", ") { it.code }}")
+            appendLine("Contact: ${settings.phone}")
+        }
+        launchWhatsApp(context, order.patientMobile, msg)
+    }
+
     private fun launchWhatsApp(context: Context, rawMobile: String, message: String) {
         val digits = rawMobile.filter { it.isDigit() }
         val phoneWithCountry = when {
@@ -228,48 +248,107 @@ object PrintAndShareHelper {
 
         val testSections = resolvedTests.joinToString("") { test ->
             val result = resultsMap[test.id]
-            val rows = test.parameters.joinToString("") { param ->
-                val raw = result?.parameterValues?.get(param.id).orEmpty()
-                val displayVal = raw.ifBlank { "Pending" }
-                val flag = param.evaluateFlag(raw, order.patientAge, order.patientGender)
-                val valStyle = when (flag) {
-                    AbnormalFlag.HIGH -> "color:#C81E1E;font-weight:bold;"
-                    AbnormalFlag.LOW -> "color:#1D4ED8;font-weight:bold;"
-                    AbnormalFlag.ABNORMAL_TEXT -> "color:#C81E1E;font-weight:bold;"
-                    AbnormalFlag.NORMAL -> ""
-                }
-                val flagBadge = if (flag != AbnormalFlag.NORMAL) " <span style='font-size:10px;padding:1px 4px;border-radius:3px;border:1px solid currentColor;'>${flag.code}</span>" else ""
-                val ref = param.formatReferenceInterval(order.patientAge, order.patientGender)
-                """
-                <tr>
-                    <td>${escapeHtml(param.name)}</td>
-                    <td style="$valStyle">${escapeHtml(displayVal)}$flagBadge</td>
-                    <td>${escapeHtml(param.unit)}</td>
-                    <td>${escapeHtml(ref)}</td>
-                </tr>
-                """.trimIndent()
-            }
             val notesHtml = if (!result?.notes.isNullOrBlank()) {
-                "<div class='notes'><strong>Clinical Note:</strong> ${escapeHtml(result!!.notes)}</div>"
+                "<div class='notes'><strong>Clinical Note / Interpretation:</strong> ${escapeHtml(result!!.notes)}</div>"
             } else ""
 
-            """
-            <div class="test-block">
-                <div class="test-header">${escapeHtml(test.name)} <span style="font-weight:normal;font-size:11px;color:#475569;">(${escapeHtml(test.category)} • ${escapeHtml(test.tubeType.label)})</span></div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th style="width:38%;">Investigation / Parameter</th>
-                            <th style="width:22%;">Observed Value</th>
-                            <th style="width:15%;">Unit</th>
-                            <th style="width:25%;">Reference Interval</th>
-                        </tr>
-                    </thead>
-                    <tbody>$rows</tbody>
-                </table>
-                $notesHtml
-            </div>
-            """.trimIndent()
+            if (ClinicalInsightsHelper.isCultureTest(test)) {
+                val generalParams = test.parameters.filter { !ClinicalInsightsHelper.isAntibioticParam(it) }
+                val abxParams = test.parameters.filter { ClinicalInsightsHelper.isAntibioticParam(it) }
+                val generalRows = generalParams.joinToString("") { p ->
+                    val raw = result?.parameterValues?.get(p.id).orEmpty().ifBlank { "Pending" }
+                    "<tr><td style='width:38%;font-weight:600;'>${escapeHtml(p.name)}</td><td>${escapeHtml(raw)}</td></tr>"
+                }
+                val activeAbx = abxParams.mapNotNull { p ->
+                    val v = result?.parameterValues?.get(p.id)?.trim().orEmpty().uppercase(Locale.US)
+                    if (v.isEmpty() || v == "NT" || v == "N/T") null else p to v
+                }
+                val abxHtml = if (activeAbx.isNotEmpty()) {
+                    val abxRows = activeAbx.joinToString("") { (p, code) ->
+                        val (badgeText, badgeStyle) = when {
+                            code.startsWith("S") -> "SENSITIVE (S)" to "background:#DCFCE7;color:#166534;border:1px solid #86EFAC;"
+                            code.startsWith("I") -> "INTERMEDIATE (I)" to "background:#FEF3C7;color:#92400E;border:1px solid #FCD34D;"
+                            code.startsWith("R") -> "RESISTANT (R)" to "background:#FEE2E2;color:#991B1B;border:1px solid #FCA5A5;"
+                            else -> code to "background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;"
+                        }
+                        "<tr><td>${escapeHtml(p.name)}</td><td style='text-align:right;'><span style='font-size:10px;font-weight:bold;padding:2px 6px;border-radius:4px;$badgeStyle'>${escapeHtml(badgeText)}</span></td></tr>"
+                    }
+                    """
+                    <div style="margin-top:8px;font-size:11px;font-weight:bold;color:#0B6E7E;text-transform:uppercase;">Antibiotic Susceptibility Testing (Kirby-Bauer / CLSI)</div>
+                    <table>
+                        <thead><tr><th>Antimicrobial Agent</th><th style="text-align:right;">Sensitivity Interpretation</th></tr></thead>
+                        <tbody>$abxRows</tbody>
+                    </table>
+                    <div style="font-size:9.5px;color:#64748B;margin-top:3px;">Legend: S = Sensitive (Effective), I = Intermediate (Dose Dependent), R = Resistant</div>
+                    """.trimIndent()
+                } else ""
+
+                """
+                <div class="test-block">
+                    <div class="test-header">${escapeHtml(test.name)} <span style="font-weight:normal;font-size:11px;color:#475569;">(DEPT: ${escapeHtml(test.category)} • ${escapeHtml(test.tubeType.label)})</span></div>
+                    <table><tbody>$generalRows</tbody></table>
+                    $abxHtml
+                    $notesHtml
+                </div>
+                """.trimIndent()
+            } else if (ClinicalInsightsHelper.isDescriptiveTest(test)) {
+                val sections = test.parameters.joinToString("") { p ->
+                    val raw = result?.parameterValues?.get(p.id).orEmpty().ifBlank { "Pending" }.replace("\n", "<br/>")
+                    val isImp = p.id.contains("impression", true) || p.name.contains("impression", true) || p.name.contains("diagnosis", true)
+                    """
+                    <div style="margin-top:8px;${if (isImp) "background:#F0FDFA;border:1px solid #99F6E4;padding:8px;border-radius:4px;" else "padding:4px 6px;"}">
+                        <div style="font-size:11px;font-weight:bold;text-transform:uppercase;color:#0B6E7E;margin-bottom:3px;">${escapeHtml(p.name)}</div>
+                        <div style="font-size:11.5px;line-height:1.5;${if (isImp) "font-weight:bold;color:#0F172A;" else "color:#1E293B;"}">$raw</div>
+                    </div>
+                    """.trimIndent()
+                }
+                """
+                <div class="test-block">
+                    <div class="test-header">${escapeHtml(test.name)} <span style="font-weight:normal;font-size:11px;color:#475569;">(DEPT: ${escapeHtml(test.category)})</span></div>
+                    $sections
+                    $notesHtml
+                </div>
+                """.trimIndent()
+            } else {
+                val rows = test.parameters.joinToString("") { param ->
+                    val raw = result?.parameterValues?.get(param.id).orEmpty()
+                    val displayVal = raw.ifBlank { "Pending" }
+                    val flag = param.evaluateFlag(raw, order.patientAge, order.patientGender)
+                    val valStyle = when (flag) {
+                        AbnormalFlag.HIGH -> "color:#C81E1E;font-weight:bold;"
+                        AbnormalFlag.LOW -> "color:#1D4ED8;font-weight:bold;"
+                        AbnormalFlag.ABNORMAL_TEXT -> "color:#C81E1E;font-weight:bold;"
+                        AbnormalFlag.NORMAL -> ""
+                    }
+                    val flagBadge = if (flag != AbnormalFlag.NORMAL) " <span style='font-size:10px;padding:1px 4px;border-radius:3px;border:1px solid currentColor;'>${flag.code}</span>" else ""
+                    val ref = param.formatReferenceInterval(order.patientAge, order.patientGender)
+                    """
+                    <tr>
+                        <td>${escapeHtml(param.name)}</td>
+                        <td style="$valStyle">${escapeHtml(displayVal)}$flagBadge</td>
+                        <td>${escapeHtml(param.unit)}</td>
+                        <td>${escapeHtml(ref)}</td>
+                    </tr>
+                    """.trimIndent()
+                }
+                """
+                <div class="test-block">
+                    <div class="test-header">${escapeHtml(test.name)} <span style="font-weight:normal;font-size:11px;color:#475569;">(${escapeHtml(test.category)} • ${escapeHtml(test.tubeType.label)})</span></div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:38%;">Investigation / Parameter</th>
+                                <th style="width:22%;">Observed Value</th>
+                                <th style="width:15%;">Unit</th>
+                                <th style="width:25%;">Reference Interval</th>
+                            </tr>
+                        </thead>
+                        <tbody>$rows</tbody>
+                    </table>
+                    $notesHtml
+                </div>
+                """.trimIndent()
+            }
         }
 
         val qrSvg = buildQrSvg("${order.sampleId}|${order.patientName}|${settings.registrationNo}")

@@ -292,4 +292,117 @@ object ClinicalInsightsHelper {
         sb.appendLine("EXPENSES,${totalExp.toInt()},NET CASH IN HAND,${(cashTotal - totalExp).toInt()},PENDING DUES,${orders.sumOf { it.balanceDue }.toInt()}")
         return sb.toString()
     }
+
+    const val REJECT_KEY_PREFIX = "REJECTED_REASON::"
+    const val RECOLLECTED_KEY = "RECOLLECTED_AT"
+
+    val SAMPLE_REJECTION_REASONS = listOf(
+        "Hemolyzed Sample",
+        "Clotted EDTA Vial",
+        "Insufficient Quantity (QNS)",
+        "Wrong Tube / Anticoagulant",
+        "Lipemic / Turbid Sample",
+        "Unlabeled / ID Mismatch",
+        "Leaked / Damaged Container"
+    )
+
+    fun getSampleRejectionState(order: LabOrder): SampleRejectionState {
+        val history = order.statusTimestamps.entries
+            .filter { it.key.startsWith(REJECT_KEY_PREFIX) }
+            .map { (k, ts) ->
+                SampleRejectionRecord(
+                    reason = k.removePrefix(REJECT_KEY_PREFIX).ifBlank { "Sample Rejected" },
+                    rejectedAt = ts
+                )
+            }
+            .sortedByDescending { it.rejectedAt }
+        val latest = history.firstOrNull()
+        val recollectedAt = order.statusTimestamps[RECOLLECTED_KEY]
+        val isPending = latest != null && (recollectedAt == null || recollectedAt < latest.rejectedAt)
+        return SampleRejectionState(
+            isPendingRecollection = isPending,
+            latestReason = latest?.reason,
+            latestRejectedAt = latest?.rejectedAt,
+            lastRecollectedAt = recollectedAt,
+            history = history
+        )
+    }
+
+    fun isCultureTest(test: TestDefinition): Boolean {
+        return test.category.equals("Microbiology", ignoreCase = true) ||
+            test.code.contains("CULTURE", ignoreCase = true) ||
+            test.parameters.any { it.id.startsWith("abx_") }
+    }
+
+    fun isAntibioticParam(param: TestParameter): Boolean = param.id.startsWith("abx_")
+
+    fun isDescriptiveTest(test: TestDefinition): Boolean {
+        return test.category.contains("Histopath", ignoreCase = true) ||
+            test.code.contains("HISTO", ignoreCase = true) ||
+            test.parameters.any { it.id.startsWith("desc_") }
+    }
+
+    fun isDescriptiveParam(param: TestParameter): Boolean = param.id.startsWith("desc_")
+
+    fun cultureSterilePreset(test: TestDefinition): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        test.parameters.forEach { p ->
+            when {
+                p.id.endsWith("specimen") -> map[p.id] = if (test.code.contains("BLOOD", true)) "Venous Blood (Aerobic Bottle)" else "Mid-Stream Clean Catch Urine"
+                p.id.endsWith("incubation") -> map[p.id] = "Aerobic Incubation at 37°C for 48 Hours"
+                p.id.endsWith("growth") -> map[p.id] = "No Significant Bacterial Growth Isolated after 48 hrs of incubation"
+                p.id.endsWith("organism") -> map[p.id] = "Nil (Sterile)"
+                p.id.endsWith("colony") -> map[p.id] = "Not Applicable"
+                p.id.endsWith("gram") -> map[p.id] = "No bacteria / pus cells seen"
+                p.id.startsWith("abx_") -> map[p.id] = ""
+            }
+        }
+        return map
+    }
+
+    fun cultureEcoliPreset(test: TestDefinition): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        test.parameters.forEach { p ->
+            when {
+                p.id.endsWith("specimen") -> map[p.id] = if (test.code.contains("BLOOD", true)) "Venous Blood (Aerobic Bottle)" else "Mid-Stream Clean Catch Urine"
+                p.id.endsWith("incubation") -> map[p.id] = "Aerobic Culture on CLED / MacConkey Agar (37°C, 24–48 hrs)"
+                p.id.endsWith("growth") -> map[p.id] = "Significant Pure Bacterial Growth Isolated"
+                p.id.endsWith("organism") -> map[p.id] = "Escherichia coli (E. coli)"
+                p.id.endsWith("colony") -> map[p.id] = "> 100,000 CFU/mL (Significant Bacteriuria)"
+                p.id.endsWith("gram") -> map[p.id] = "Gram-negative bacilli seen"
+                p.id == "abx_amoxclav" -> map[p.id] = "I"
+                p.id == "abx_cipro" -> map[p.id] = "R"
+                p.id == "abx_nitro" -> map[p.id] = "S"
+                p.id == "abx_cefixime" -> map[p.id] = "R"
+                p.id == "abx_amikacin" -> map[p.id] = "S"
+                p.id == "abx_gentamicin" -> map[p.id] = "S"
+                p.id == "abx_meropenem" -> map[p.id] = "S"
+                p.id == "abx_piptaz" -> map[p.id] = "S"
+                p.id == "abx_norflox" -> map[p.id] = "R"
+                p.id == "abx_doxy" -> map[p.id] = "I"
+            }
+        }
+        return map
+    }
+
+    fun descriptiveBiopsyPreset(): Map<String, String> = mapOf(
+        "desc_specimen" to "Excision biopsy specimen received in 10% neutral buffered formalin.",
+        "desc_gross" to "Received single greyish-white soft tissue piece measuring 1.4 x 1.0 x 0.6 cm. Cut surface is firm, homogeneous, and grey-white. Entire tissue submitted for processing.",
+        "desc_micro" to "H&E stained sections show stratified squamous epithelium with underlying fibrocollagenous stroma showing mild chronic inflammatory cell infiltrate composed of lymphocytes and plasma cells. No cellular atypia, dysplasia, or evidence of malignancy seen.",
+        "desc_stain" to "H&E (Routine); Special stains not required.",
+        "desc_impression" to "BENIGN CHRONIC NON-SPECIFIC INFLAMMATION. NEGATIVE FOR MALIGNANCY."
+    )
 }
+
+data class SampleRejectionRecord(
+    val reason: String,
+    val rejectedAt: Long
+)
+
+data class SampleRejectionState(
+    val isPendingRecollection: Boolean,
+    val latestReason: String?,
+    val latestRejectedAt: Long?,
+    val lastRecollectedAt: Long?,
+    val history: List<SampleRejectionRecord>
+)

@@ -799,6 +799,9 @@ fun PathoLabApp(
                                                     settings = settings
                                                 )
                                             },
+                                            settings = settings,
+                                            onRejectSample = { id, reason -> viewModel.rejectSample(id, reason) },
+                                            onMarkRecollected = { id -> viewModel.markSampleRecollected(id) },
                                             currentRole = currentRole
                                         )
 
@@ -825,6 +828,7 @@ fun PathoLabApp(
                                             onDeleteExpense = { viewModel.deleteExpense(it) },
                                             onOpenSettings = { subRoute = SubScreenRoute.SettingsBackup },
                                             onOpenStaffRoles = { subRoute = SubScreenRoute.StaffRoles },
+                                            onInstallClinicalTemplates = { viewModel.installClinicalTemplates() },
                                             currentRole = currentRole
                                         )
                                     }
