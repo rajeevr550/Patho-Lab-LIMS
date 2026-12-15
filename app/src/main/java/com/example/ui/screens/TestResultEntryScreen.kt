@@ -12,8 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,6 +35,7 @@ fun TestResultEntryScreen(
     order: LabOrder,
     resolvedTests: List<TestDefinition>,
     existingResults: List<TestResultRecord>,
+    allOrders: List<LabOrder> = emptyList(),
     onBack: () -> Unit,
     onSaveResults: (List<TestResultRecord>, Boolean) -> Unit,
     onOpenReport: () -> Unit,
@@ -161,6 +164,52 @@ fun TestResultEntryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            val criticalFindings = ClinicalInsightsHelper.collectCriticalFindings(
+                resolvedTests = resolvedTests,
+                valuesByTestId = paramValuesState
+            )
+            if (criticalFindings.isNotEmpty()) {
+                item {
+                    Surface(
+                        color = FlagHighBg,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.5.dp, FlagHighRed),
+                        modifier = Modifier.fillMaxWidth().testTag("results_critical_alert_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Default.Warning, contentDescription = null, tint = FlagHighRed)
+                                Text(
+                                    text = "CRITICAL / PANIC VALUE ALERT (${criticalFindings.size})",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = FlagHighRed,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = criticalFindings.joinToString(" • ") {
+                                    "${it.paramName}: ${it.value} ${it.unit} [${it.level.label}]"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FlagHighRed,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Verify sample integrity and notify referring doctor (${order.doctorName}) immediately.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = FlagHighRed
+                            )
+                        }
+                    }
+                }
+            }
+
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -174,7 +223,7 @@ fun TestResultEntryScreen(
                     ) {
                         Icon(Icons.Default.AutoFixHigh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
-                            text = "Age & Gender-specific ranges active. LFT, Lipid & CBC derived indices auto-calculate live and abnormal values flag in Red (High) or Blue (Low).",
+                            text = "Age & Gender ranges + Delta Check + Critical Value alerts active. LFT, Lipid & CBC derived indices auto-calculate live.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -218,24 +267,37 @@ fun TestResultEntryScreen(
                         test.parameters.forEach { param ->
                             val rawVal = currentValues[param.id].orEmpty()
                             val flag = param.evaluateFlag(rawVal, order.patientAge, order.patientGender)
+                            val criticalLevel = ClinicalInsightsHelper.evaluateCritical(param, rawVal)
+                            val delta = remember(order.id, test.id, param.id, rawVal, allOrders, existingResults) {
+                                ClinicalInsightsHelper.findPreviousParameterDelta(
+                                    currentOrder = order,
+                                    testId = test.id,
+                                    paramId = param.id,
+                                    currentRawValue = rawVal,
+                                    allOrders = allOrders,
+                                    allResults = existingResults
+                                )
+                            }
                             val isAutoParam = LabAutoCalculator.isAutoCalculatedParam(test.code, param.id)
                             val isOverridden = param.id in overridden
                             val refText = param.formatReferenceInterval(order.patientAge, order.patientGender)
 
-                            val valueColor = when (flag) {
-                                AbnormalFlag.HIGH, AbnormalFlag.ABNORMAL_TEXT -> FlagHighRed
-                                AbnormalFlag.LOW -> FlagLowBlue
-                                AbnormalFlag.NORMAL -> MaterialTheme.colorScheme.onSurface
+                            val valueColor = when {
+                                criticalLevel != CriticalLevel.NONE -> FlagHighRed
+                                flag == AbnormalFlag.HIGH || flag == AbnormalFlag.ABNORMAL_TEXT -> FlagHighRed
+                                flag == AbnormalFlag.LOW -> FlagLowBlue
+                                else -> MaterialTheme.colorScheme.onSurface
                             }
 
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(
-                                        when (flag) {
-                                            AbnormalFlag.HIGH, AbnormalFlag.ABNORMAL_TEXT -> FlagHighBg.copy(alpha = 0.45f)
-                                            AbnormalFlag.LOW -> FlagLowBg.copy(alpha = 0.45f)
-                                            AbnormalFlag.NORMAL -> MaterialTheme.colorScheme.surface
+                                        when {
+                                            criticalLevel != CriticalLevel.NONE -> FlagHighBg.copy(alpha = 0.78f)
+                                            flag == AbnormalFlag.HIGH || flag == AbnormalFlag.ABNORMAL_TEXT -> FlagHighBg.copy(alpha = 0.45f)
+                                            flag == AbnormalFlag.LOW -> FlagLowBg.copy(alpha = 0.45f)
+                                            else -> MaterialTheme.colorScheme.surface
                                         },
                                         shape = RoundedCornerShape(10.dp)
                                     )
@@ -270,12 +332,45 @@ fun TestResultEntryScreen(
                                                     )
                                                 }
                                             }
+                                            if (criticalLevel != CriticalLevel.NONE) {
+                                                Surface(
+                                                    color = FlagHighRed,
+                                                    shape = RoundedCornerShape(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = criticalLevel.label,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = androidx.compose.ui.graphics.Color.White,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                         Text(
                                             text = "Ref: $refText ${param.unit}".trim(),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        if (delta != null) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.History,
+                                                    contentDescription = null,
+                                                    tint = ClinicalBlueSecondary,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "Delta Check • ${delta.formatSummary()}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ClinicalBlueSecondary,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                            }
+                                        }
                                         if (param.autoFormulaHint != null) {
                                             Text(
                                                 text = "Formula: ${param.autoFormulaHint}",

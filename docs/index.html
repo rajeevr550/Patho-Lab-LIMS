@@ -974,6 +974,8 @@
         }
         if (lab.settings.features.dues === undefined) lab.settings.features.dues = true;
         if (lab.settings.features.mis === undefined) lab.settings.features.mis = true;
+        if (lab.settings.features.home_collection === undefined) lab.settings.features.home_collection = true;
+        if (lab.settings.features.patients === undefined) lab.settings.features.patients = true;
         if (lab.settings.defaultLetterhead === undefined) {
           lab.settings.defaultLetterhead = true;
         }
@@ -1059,6 +1061,155 @@
         const max = gender === 'Female' && param.maxF !== undefined ? param.maxF : param.maxM;
         if (min === undefined && max === undefined) return '—';
         return `${min} – ${max}`;
+      }
+
+      // --- Advanced Clinical Intelligence: Panic/Critical Values, Delta Check, TAT SLA, SVG Trend Charts & Offline CSV ---
+      function evaluateCriticalWeb(param, rawVal) {
+        if (!param || param.textNormal || rawVal === undefined || rawVal === null || String(rawVal).trim() === '') return null;
+        const num = parseFloat(rawVal);
+        if (isNaN(num)) return null;
+        const k = `${param.key || ''} ${param.name || ''}`.toLowerCase();
+        let low = null, high = null;
+        if (k.includes('hb') && !k.includes('hba1c') && !k.includes('mch')) { low = 7.0; high = 20.0; }
+        else if (k.includes('plt') || k.includes('platelet')) { low = 50000; high = 1000000; }
+        else if (k.includes('wbc') || k.includes('tlc')) { low = 2000; high = 30000; }
+        else if (k.includes('fbs') || k.includes('ppbs') || k.includes('rbs') || k.includes('glucose') || k.includes('sugar')) { low = 50; high = 400; }
+        else if (k.includes('hba1c')) { high = 11.0; }
+        else if (k.includes('creat')) { high = 5.0; }
+        else if (k.includes('tbil') || k.includes('total bilirubin')) { high = 12.0; }
+        else if (k.includes('sgot') || k.includes('sgpt') || k.includes('ast') || k.includes('alt')) { high = 500; }
+        else if (k.includes('tsh')) { low = 0.05; high = 40.0; }
+        else if (k.includes('potassium') || k.trim() === 'k') { low = 2.8; high = 6.2; }
+        else if (k.includes('sodium') || k.trim() === 'na') { low = 120; high = 160; }
+        else if (k.includes('urea')) { high = 120; }
+        if (low !== null && num <= low) return 'CRITICAL LOW';
+        if (high !== null && num >= high) return 'CRITICAL HIGH';
+        return null;
+      }
+
+      function collectOrderCriticalFindings(lab, order) {
+        const list = [];
+        if (!order || !order.results) return list;
+        (order.testIds || []).forEach(tid => {
+          const test = lab.tests.find(x => x.id === tid);
+          const entry = order.results[tid];
+          if (!test || !entry || !entry.values) return;
+          (test.params || []).forEach(p => {
+            const raw = entry.values[p.key];
+            const lvl = evaluateCriticalWeb(p, raw);
+            if (lvl) list.push({ testCode: test.code, paramName: p.name, value: raw, unit: p.unit || '', level: lvl });
+          });
+        });
+        return list;
+      }
+
+      function computeTatWeb(order) {
+        const isDone = order.status === 'Report Ready' || order.status === 'Delivered';
+        let endTs = Date.now();
+        if (isDone) {
+          const readyLog = (order.statusLog || []).find(l => l.status === 'Report Ready');
+          endTs = (readyLog && readyLog.at) || order.authorizedAt || order.createdAt;
+        }
+        const mins = Math.max(0, Math.floor((endTs - (order.createdAt || Date.now())) / 60000));
+        let label = `${mins}m`;
+        if (mins >= 1440) label = `${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`;
+        else if (mins >= 60) label = `${Math.floor(mins / 60)}h ${mins % 60}m`;
+        if (isDone) return { mins, label, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200', overdue: false };
+        if (mins >= 240) return { mins, label: `${label} OVERDUE`, cls: 'bg-rose-50 text-rose-700 border-rose-300', overdue: true };
+        if (mins >= 120) return { mins, label, cls: 'bg-amber-50 text-amber-800 border-amber-200', overdue: false };
+        return { mins, label, cls: 'bg-brand-50 text-brand-700 border-brand-200', overdue: false };
+      }
+
+      function samePatientWeb(a, b) {
+        const mA = String(a.mobile || '').replace(/\D/g, '').slice(-10);
+        const mB = String(b.mobile || '').replace(/\D/g, '').slice(-10);
+        if (mA.length >= 8 && mA === mB) return true;
+        return String(a.patientName || '').trim().toLowerCase() === String(b.patientName || '').trim().toLowerCase() && a.gender === b.gender;
+      }
+
+      function findPreviousParamDeltaWeb(lab, order, testId, paramKey, currentVal) {
+        const priors = (lab.orders || [])
+          .filter(o => o.id !== order.id && o.createdAt < order.createdAt && samePatientWeb(order, o))
+          .sort((a, b) => b.createdAt - a.createdAt);
+        for (const pOrd of priors) {
+          if (!pOrd.results) continue;
+          let prevVal = pOrd.results[testId] && pOrd.results[testId].values && pOrd.results[testId].values[paramKey];
+          if (prevVal === undefined || prevVal === '') {
+            for (const tid of Object.keys(pOrd.results)) {
+              const cand = pOrd.results[tid] && pOrd.results[tid].values && pOrd.results[tid].values[paramKey];
+              if (cand !== undefined && cand !== '') { prevVal = cand; break; }
+            }
+          }
+          if (prevVal !== undefined && String(prevVal).trim() !== '') {
+            const curNum = parseFloat(currentVal);
+            const prevNum = parseFloat(prevVal);
+            let diffStr = '';
+            if (!isNaN(curNum) && !isNaN(prevNum)) {
+              const d = Number((curNum - prevNum).toFixed(2));
+              diffStr = d > 0 ? ` ↑ +${d}` : (d < 0 ? ` ↓ ${d}` : ' → 0');
+            }
+            const dt = new Date(pOrd.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+            return { prevVal: String(prevVal), dateStr: dt, diffStr };
+          }
+        }
+        return null;
+      }
+
+      function buildTrendSvg(points, minRef, maxRef) {
+        if (!points || !points.length) return '';
+        const w = 520, h = 150, padX = 36, padY = 18;
+        const vals = points.map(p => p.num);
+        if (minRef !== undefined) vals.push(minRef);
+        if (maxRef !== undefined) vals.push(maxRef);
+        const lo = Math.min(...vals), hi = Math.max(...vals);
+        const span = Math.max(1, (hi - lo) * 0.25);
+        const yMin = lo - span, yMax = hi + span;
+        const mapY = (v) => padY + (h - padY * 2) * (1 - ((v - yMin) / Math.max(0.001, yMax - yMin)));
+        const mapX = (i) => points.length === 1 ? w / 2 : padX + ((w - padX * 2) * i) / (points.length - 1);
+        let refRect = '';
+        if (minRef !== undefined && maxRef !== undefined) {
+          const yTop = mapY(maxRef), yBot = mapY(minRef);
+          refRect = `<rect x="${padX}" y="${yTop.toFixed(1)}" width="${w - padX * 2}" height="${Math.max(2, yBot - yTop).toFixed(1)}" fill="#dcfce7" opacity="0.7" />`;
+        }
+        const coords = points.map((p, i) => ({ x: mapX(i), y: mapY(p.num), p }));
+        const poly = coords.length > 1 ? `<polyline fill="none" stroke="#0d9488" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}" />` : '';
+        const dots = coords.map(c => {
+          const color = (maxRef !== undefined && c.p.num > maxRef) ? '#dc2626' : ((minRef !== undefined && c.p.num < minRef) ? '#2563eb' : '#0f766e');
+          return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="5" fill="#ffffff" stroke="${color}" stroke-width="2.5" />
+            <text x="${c.x.toFixed(1)}" y="${(c.y - 9).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f172a">${escapeHtml(c.p.raw)}</text>
+            <text x="${c.x.toFixed(1)}" y="${h - 2}" text-anchor="middle" font-size="9" fill="#64748b">${escapeHtml(c.p.dateStr)}</text>`;
+        }).join('');
+        return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-40 bg-slate-50 rounded-lg border border-slate-200" xmlns="http://www.w3.org/2000/svg">
+          <line x1="${padX}" y1="${padY}" x2="${w - padX}" y2="${padY}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+          <line x1="${padX}" y1="${(h / 2).toFixed(1)}" x2="${w - padX}" y2="${(h / 2).toFixed(1)}" stroke="#e2e8f0" stroke-dasharray="3,3" />
+          <line x1="${padX}" y1="${h - padY}" x2="${w - padX}" y2="${h - padY}" stroke="#e2e8f0" />
+          ${refRect}${poly}${dots}
+        </svg>`;
+      }
+
+      function downloadCsvFile(filename, rows) {
+        const csv = rows.map(r => r.map(c => `"${String(c === undefined || c === null ? '' : c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function buildHomeVisitWhatsAppUrl(lab, order) {
+        const phone = (order.mobile || '').replace(/\D/g, '');
+        const phleb = order.phlebotomist || 'our Phlebotomist';
+        const slot = order.homeSlot || 'Scheduled Slot';
+        const text = `*${lab.settings.labName} — Home Sample Collection*\n` +
+          `Patient: ${fullPatientName(order)}\nSample ID: ${order.sampleId}\n` +
+          `Phlebotomist: ${phleb}\nSlot: ${slot}\nStatus: ${order.homeStatus || 'Scheduled'}\n` +
+          (order.homeAddress ? `Address: ${order.homeAddress}\n` : '') +
+          `For assistance call: ${lab.settings.phone}`;
+        return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
       }
 
       function runAutoCalculations(testCode, values, overrides) {
@@ -1187,12 +1338,15 @@
         const collectPending = branchOrders.filter(o => o.status === 'Registered').length;
         const resultPending = branchOrders.filter(o => o.status === 'Sample Collected' || o.status === 'In-Process').length;
 
+        const homePending = branchOrders.filter(o => o.collectionType === 'Home Collection' && (o.homeStatus || 'Scheduled') !== 'Lab Received').length;
+
         const navGroups = [
           {
             title: 'Reception Desk',
             items: [
               { id: 'dashboard', label: 'Accession Desk', enabled: feat.dashboard !== false },
               { id: 'register', label: 'New Billing', kbd: 'F2', enabled: feat.register !== false },
+              { id: 'home_collection', label: 'Home Collection', badge: homePending || '', badgeCls: 'nav-badge-warn', enabled: feat.home_collection !== false },
               { id: 'dues', label: 'Due Collection', badge: dueCount || '', badgeCls: 'nav-badge-alert', enabled: feat.dues !== false }
             ]
           },
@@ -1204,8 +1358,9 @@
             ]
           },
           {
-            title: 'Accounts & Masters',
+            title: 'Clinical & Accounts',
             items: [
+              { id: 'patients', label: 'Patients & Trends', enabled: feat.patients !== false },
               { id: 'mis', label: 'Daily MIS / Cash', enabled: feat.mis !== false },
               { id: 'doctors', label: 'Doctors & Comm.', enabled: feat.doctors !== false },
               { id: 'ops', label: 'Test Rates & Stock', enabled: feat.ops !== false }
@@ -1289,6 +1444,9 @@
                   </div>
 
                   <div class="flex items-center gap-2 flex-wrap">
+                    <form id="form-quick-scan" class="hidden md:flex items-center">
+                      <input id="quick-scan-input" type="text" placeholder="Scan Barcode / Sample ID ↵" class="w-48 text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2" />
+                    </form>
                     ${ui.installPrompt ? `<button id="btn-install-pwa" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold">Install Offline</button>` : ''}
                     <button data-nav="register" class="text-xs px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">+ New Bill (F2)</button>
                     <select id="lab-switcher" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-slate-50 font-medium text-slate-700 focus:outline-none focus:ring-2">
@@ -1327,9 +1485,11 @@
         switch (ui.tab) {
           case 'dashboard': return renderDashboard(lab);
           case 'register': return renderRegister(lab);
+          case 'home_collection': return renderHomeCollection(lab);
           case 'dues': return renderDueCollection(lab);
           case 'samples': return renderSampleQueue(lab);
           case 'results': return renderResultEntry(lab);
+          case 'patients': return renderPatientDirectory(lab);
           case 'mis': return renderMisReport(lab);
           case 'doctors': return renderDoctors(lab);
           case 'ops': return renderOps(lab);
@@ -1357,13 +1517,16 @@
             (o.doctorName || '').toLowerCase().includes(q);
         }).slice().sort((a, b) => b.createdAt - a.createdAt);
 
+        const readyOrders = orders.filter(o => o.status === 'Report Ready' || o.status === 'Delivered');
+        const overdueCount = orders.filter(o => computeTatWeb(o).overdue).length;
+
         return `
           ${renderBranchFilterBar(lab)}
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
             ${kpiCard("Today's Patients", todayOrders.length, `${orders.length} total cases`, 'text-brand-700')}
             ${kpiCard('Total Collection', formatCurrency(revenue), 'Cash + UPI + Card', 'text-emerald-700')}
             ${kpiCard('Pending Dues', formatCurrency(pendingDues), `${orders.filter(o => (o.netPayable - o.amountPaid) > 0).length} unpaid bills`, 'text-rose-600')}
-            ${kpiCard('Samples Collected', collected, 'Phlebotomy & analyzer', 'text-amber-700')}
+            ${kpiCard('Samples Active', collected, overdueCount ? `${overdueCount} TAT Overdue!` : 'All within SLA', overdueCount ? 'text-rose-600' : 'text-amber-700')}
             ${kpiCard('Reports Authorized', ready, 'Ready / Delivered', 'text-blue-700')}
           </div>
 
@@ -1371,10 +1534,11 @@
             <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 class="font-bold text-slate-900">Clinical Accession & Patient Register</h2>
-                <p class="text-xs text-slate-500">Press F3 to search by Sample ID, Patient Name, Mobile, or Doctor</p>
+                <p class="text-xs text-slate-500">Press F3 to search • Scan Barcode in top bar • Live TAT SLA & Critical Alerts active</p>
               </div>
               <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search Sample ID, Patient, Mobile..." class="w-full sm:w-72 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2" />
+                <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search Sample ID, Patient, Mobile..." class="w-full sm:w-64 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2" />
+                ${readyOrders.length ? `<button id="btn-batch-print-reports" class="whitespace-nowrap px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">Batch Print (${readyOrders.length})</button>` : ''}
                 <button data-nav="mis" class="whitespace-nowrap px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Daily MIS</button>
                 <button data-nav="register" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">+ New Registration</button>
               </div>
@@ -1384,7 +1548,7 @@
               <table class="w-full text-sm text-left">
                 <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                   <tr>
-                    <th class="px-4 py-3">Lab / Sample ID</th>
+                    <th class="px-4 py-3">Lab / Sample ID & TAT</th>
                     <th class="px-4 py-3">Patient Details</th>
                     <th class="px-4 py-3">Investigations & Tubes</th>
                     <th class="px-4 py-3">Billing & Due</th>
@@ -1397,20 +1561,26 @@
                     const due = Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0));
                     const testNames = o.testIds.map(id => (lab.tests.find(t => t.id === id) || {}).code || id).join(', ');
                     const tubes = getTestTubes(lab, o.testIds);
+                    const tat = computeTatWeb(o);
+                    const crits = collectOrderCriticalFindings(lab, o);
                     return `
                       <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-3">
-                          <div class="font-mono font-bold text-brand-800">${escapeHtml(o.sampleId)}</div>
-                          <div class="text-[11px] text-slate-500">${escapeHtml(o.branch)} • ${escapeHtml(o.collectionType)}</div>
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-mono font-bold text-brand-800">${escapeHtml(o.sampleId)}</span>
+                            <span class="text-[10px] px-1.5 py-0.5 rounded border font-bold ${tat.cls}">TAT ${escapeHtml(tat.label)}</span>
+                          </div>
+                          <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(o.branch)} • ${escapeHtml(o.collectionType)}</div>
                           <div class="text-[10px] text-slate-400">${formatDateTime(o.createdAt)}</div>
                         </td>
                         <td class="px-4 py-3">
                           <div class="font-semibold text-slate-900">${escapeHtml(fullPatientName(o))}</div>
                           <div class="text-xs text-slate-500">${o.age}Y / ${escapeHtml(o.gender)} • ${escapeHtml(o.mobile)}</div>
+                          ${crits.length ? `<span class="inline-block mt-1 text-[10px] px-1.5 py-0.5 rounded bg-red-600 text-white font-bold">CRITICAL ALERT (${crits.length})</span>` : ''}
                         </td>
                         <td class="px-4 py-3 max-w-xs">
                           <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(testNames)}</div>
-                          <div class="text-[11px] text-slate-400">Ref: ${escapeHtml(o.doctorName)}</div>
+                          <div class="text-[11px] text-slate-400">Ref: ${escapeHtml(o.doctorName)} ${o.outsourceLab ? `• <span class="text-purple-700 font-semibold">Outsourced: ${escapeHtml(o.outsourceLab)}</span>` : ''}</div>
                           <div class="flex flex-wrap gap-1 mt-1">
                             ${tubes.map(tb => `<span class="text-[10px] px-1.5 py-0.5 rounded font-medium ${tubeBadgeClass(tb)}">${escapeHtml(tb)}</span>`).join('')}
                           </div>
@@ -1428,6 +1598,7 @@
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
                           ${o.status === 'Registered' ? `<button data-collect="${o.id}" class="px-2 py-1 text-xs rounded bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">Collect</button>` : ''}
                           <button data-print-labels="${o.id}" class="px-2 py-1 text-xs rounded bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 font-semibold" title="Print Sample Vial Barcode Stickers">Vial</button>
+                          <button data-open-trends="${escapeHtml(o.mobile)}" data-trend-name="${escapeHtml(fullPatientName(o))}" class="px-2 py-1 text-xs rounded bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 font-semibold" title="Patient History & Trend Graph">Trends</button>
                           <button data-enter-result="${o.id}" class="px-2 py-1 text-xs rounded bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold">Results</button>
                           <button data-print-bill="${o.id}" class="px-2 py-1 text-xs rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Bill</button>
                           <button data-print-report="${o.id}" class="px-2 py-1 text-xs rounded bg-brand-600 hover:bg-brand-700 text-white font-semibold">Report</button>
@@ -1435,6 +1606,152 @@
                       </tr>
                     `;
                   }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No patient cases match the current filter.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHomeCollection(lab) {
+        const HOME_STEPS = ['Scheduled', 'Dispatched', 'Collected', 'Lab Received'];
+        const homeOrders = filteredOrders()
+          .filter(o => o.collectionType === 'Home Collection')
+          .sort((a, b) => b.createdAt - a.createdAt);
+        const activeCount = homeOrders.filter(o => (o.homeStatus || 'Scheduled') !== 'Lab Received').length;
+
+        return `
+          ${renderBranchFilterBar(lab)}
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="font-bold text-slate-900">Home Collection Dispatch & Phlebotomist Tracker</h2>
+              <p class="text-xs text-slate-500">Assign phlebotomists, track morning/fasting home slots, update live status, and send WhatsApp ETA alerts</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">${activeCount} Active Visit(s)</span>
+              <button id="btn-new-home-visit" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ Book Home Visit</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${homeOrders.length ? homeOrders.map(o => {
+              const hStatus = o.homeStatus || 'Scheduled';
+              const stepIdx = HOME_STEPS.indexOf(hStatus);
+              const nextStep = stepIdx >= 0 && stepIdx < HOME_STEPS.length - 1 ? HOME_STEPS[stepIdx + 1] : null;
+              const tubes = getTestTubes(lab, o.testIds);
+              return `
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="font-mono text-xs font-bold text-brand-800">${escapeHtml(o.sampleId)}</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded-full border font-semibold ${hStatus === 'Lab Received' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'}">${escapeHtml(hStatus)}</span>
+                      </div>
+                      <div class="font-bold text-slate-900 mt-0.5">${escapeHtml(fullPatientName(o))} <span class="text-xs font-normal text-slate-500">(${o.age}Y / ${escapeHtml(o.gender)})</span></div>
+                      <div class="text-xs text-slate-500">Mob: ${escapeHtml(o.mobile)} • Branch: ${escapeHtml(o.branch)}</div>
+                    </div>
+                    <button data-print-labels="${o.id}" class="px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-semibold">Vial Barcode</button>
+                  </div>
+
+                  <div class="flex flex-wrap gap-1">
+                    ${tubes.map(tb => `<span class="text-[10px] px-2 py-0.5 rounded font-semibold ${tubeBadgeClass(tb)}">${escapeHtml(tb)}</span>`).join('')}
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div>
+                      <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Phlebotomist</label>
+                      <input data-home-field="phlebotomist" data-home-id="${o.id}" type="text" value="${escapeHtml(o.phlebotomist || '')}" placeholder="e.g. Suresh (Phleb)" class="w-full border border-slate-300 rounded px-2 py-1 text-xs bg-white" />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Time Slot / Fasting</label>
+                      <input data-home-field="homeSlot" data-home-id="${o.id}" type="text" value="${escapeHtml(o.homeSlot || '07:30 AM - Fasting')}" class="w-full border border-slate-300 rounded px-2 py-1 text-xs bg-white" />
+                    </div>
+                    <div class="sm:col-span-2">
+                      <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">Pickup Address</label>
+                      <input data-home-field="homeAddress" data-home-id="${o.id}" type="text" value="${escapeHtml(o.homeAddress || '')}" placeholder="House no, Street, Landmark..." class="w-full border border-slate-300 rounded px-2 py-1 text-xs bg-white" />
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+                    <a href="${buildHomeVisitWhatsAppUrl(lab, o)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">WhatsApp ETA</a>
+                    <div class="flex items-center gap-1.5">
+                      ${nextStep ? `<button data-home-advance="${o.id}" data-home-next="${nextStep}" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Mark ${nextStep} →</button>` : `<span class="text-xs text-emerald-700 font-bold">✓ Handed to Lab</span>`}
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('') : `<div class="md:col-span-2 bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-500">No Home Collection bookings yet. Click <b>+ Book Home Visit</b> or select "Home Collection" during patient registration.</div>`}
+          </div>
+        `;
+      }
+
+      function renderPatientDirectory(lab) {
+        const pq = (ui.patientSearch || '').trim().toLowerCase();
+        const byMob = new Map();
+        (lab.patients || []).forEach(p => {
+          const key = (p.mobile || p.id);
+          byMob.set(key, { mobile: p.mobile, name: `${p.title ? p.title + ' ' : ''}${p.name}`, age: p.age, gender: p.gender, visits: [], billed: 0, due: 0 });
+        });
+        (lab.orders || []).forEach(o => {
+          const key = o.mobile || o.patientId;
+          if (!byMob.has(key)) {
+            byMob.set(key, { mobile: o.mobile, name: fullPatientName(o), age: o.age, gender: o.gender, visits: [], billed: 0, due: 0 });
+          }
+          const rec = byMob.get(key);
+          rec.visits.push(o);
+          rec.billed += Number(o.netPayable || 0);
+          rec.due += Math.max(0, Number(o.netPayable || 0) - Number(o.amountPaid || 0));
+          rec.name = fullPatientName(o);
+          rec.age = o.age;
+          rec.gender = o.gender;
+        });
+        const list = Array.from(byMob.values())
+          .filter(p => !pq || p.name.toLowerCase().includes(pq) || String(p.mobile).includes(pq))
+          .sort((a, b) => (b.visits.length - a.visits.length) || b.billed - a.billed);
+
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-slate-900">Master Patient Registry & Longitudinal Clinical Trends</h2>
+                <p class="text-xs text-slate-500">View repeat-patient history, lifetime billing, Delta Check trends, and visual SVG lab graphs</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <input id="patient-dir-search" type="text" value="${escapeHtml(ui.patientSearch || '')}" placeholder="Search patient name or mobile..." class="w-60 text-sm border border-slate-300 rounded-lg px-3 py-1.5" />
+                <button id="btn-export-patients-csv" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Export CSV</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Patient Name</th>
+                    <th class="px-4 py-3">Age / Gender / Mobile</th>
+                    <th class="px-4 py-3">Total Visits</th>
+                    <th class="px-4 py-3 text-right">Lifetime Billed</th>
+                    <th class="px-4 py-3 text-right">Pending Due</th>
+                    <th class="px-4 py-3 text-right">Clinical History</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${list.length ? list.map(p => {
+                    const lastVisit = p.visits.slice().sort((a, b) => b.createdAt - a.createdAt)[0];
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(p.name)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-600">${p.age}Y / ${escapeHtml(p.gender)} • <span class="font-mono">${escapeHtml(p.mobile)}</span></td>
+                        <td class="px-4 py-3">
+                          <span class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 text-xs font-bold">${p.visits.length} visit(s)</span>
+                          ${lastVisit ? `<div class="text-[11px] text-slate-400 mt-0.5">Last: ${formatDateTime(lastVisit.createdAt)}</div>` : ''}
+                        </td>
+                        <td class="px-4 py-3 text-right font-semibold">${formatCurrency(p.billed)}</td>
+                        <td class="px-4 py-3 text-right ${p.due > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${formatCurrency(p.due)}</td>
+                        <td class="px-4 py-3 text-right">
+                          <button data-open-trends="${escapeHtml(p.mobile)}" data-trend-name="${escapeHtml(p.name)}" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">History & Trend Graph</button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No patients found.</td></tr>`}
                 </tbody>
               </table>
             </div>
@@ -1532,6 +1849,7 @@
               <input id="mis-date-input" type="date" value="${escapeHtml(selDate)}" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm bg-white" />
               <button id="btn-mis-today" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Today</button>
               <button id="btn-mis-all" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">All Dates</button>
+              <button id="btn-export-mis-csv" class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">Export Excel / CSV</button>
               <button id="btn-print-mis" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print Day-End MIS</button>
             </div>
           </div>
@@ -1866,6 +2184,17 @@
 
             <!-- Right Pane: Parameter Entry & Pathologist Sign-Off -->
             <div class="lg:col-span-8 space-y-4">
+              ${(() => {
+                const crits = collectOrderCriticalFindings(lab, order);
+                if (!crits.length) return '';
+                return `
+                  <div class="rounded-xl border-2 border-red-600 bg-red-50 p-3.5 text-red-900 space-y-1">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-red-700">⚠ CRITICAL / PANIC VALUE ALERT (${crits.length})</div>
+                    <div class="text-xs font-bold">${crits.map(c => `${escapeHtml(c.paramName)}: ${escapeHtml(c.value)} ${escapeHtml(c.unit)} [${c.level}]`).join(' • ')}</div>
+                    <div class="text-[11px] text-red-700">Recheck analyzer reading and notify referring physician (${escapeHtml(order.doctorName)}) immediately.</div>
+                  </div>
+                `;
+              })()}
               <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1878,10 +2207,22 @@
                     <div class="text-xs text-slate-500">Ref. By: <b>${escapeHtml(order.doctorName)}</b> • Center: ${escapeHtml(order.branch)}</div>
                   </div>
                   <div class="flex items-center gap-2 flex-wrap">
+                    <button data-open-trends="${escapeHtml(order.mobile)}" data-trend-name="${escapeHtml(fullPatientName(order))}" class="px-2.5 py-2 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">History & Trends</button>
                     <button id="btn-save-draft" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Save Draft</button>
                     <button id="btn-save-results" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Verify & Authorize Report</button>
                     <button data-print-report="${order.id}" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print A4 Report</button>
                   </div>
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+                  <span class="font-semibold text-slate-600">Reference / Outsource Lab:</span>
+                  <select id="res-outsource-lab" class="border border-slate-300 rounded px-2 py-1 bg-white text-xs">
+                    <option value="" ${!order.outsourceLab ? 'selected' : ''}>In-House Processing</option>
+                    <option value="Dr. Lal PathLabs (Ref)" ${order.outsourceLab === 'Dr. Lal PathLabs (Ref)' ? 'selected' : ''}>Outsource: Dr. Lal PathLabs</option>
+                    <option value="Thyrocare (Ref)" ${order.outsourceLab === 'Thyrocare (Ref)' ? 'selected' : ''}>Outsource: Thyrocare</option>
+                    <option value="SRL / Agilus (Ref)" ${order.outsourceLab === 'SRL / Agilus (Ref)' ? 'selected' : ''}>Outsource: SRL / Agilus</option>
+                    <option value="Metropolis (Ref)" ${order.outsourceLab === 'Metropolis (Ref)' ? 'selected' : ''}>Outsource: Metropolis</option>
+                  </select>
+                  ${order.outsourceLab ? `<input id="res-outsource-cost" type="number" min="0" value="${Number(order.outsourceCost || 0)}" placeholder="B2B Cost ₹" class="w-28 border border-slate-300 rounded px-2 py-1 text-xs" />` : ''}
                 </div>
               </div>
 
@@ -1903,7 +2244,7 @@
                       <table class="w-full text-sm">
                         <thead class="text-xs text-slate-500 uppercase bg-slate-50/50 border-b border-slate-100">
                           <tr>
-                            <th class="px-4 py-2 text-left">Parameter</th>
+                            <th class="px-4 py-2 text-left">Parameter & Delta Check</th>
                             <th class="px-4 py-2 text-left">Observed Value</th>
                             <th class="px-4 py-2 text-left">Flag</th>
                             <th class="px-4 py-2 text-left">Unit</th>
@@ -1914,14 +2255,19 @@
                           ${test.params.map(p => {
                             const val = computed[p.key] !== undefined ? computed[p.key] : '';
                             const fl = evaluateFlag(p, val, order.gender);
+                            const crit = evaluateCriticalWeb(p, val);
+                            const delta = findPreviousParamDeltaWeb(lab, order, tid, p.key, val);
                             return `
-                              <tr class="${fl.flag ? 'bg-rose-50/50' : ''}">
-                                <td class="px-4 py-2 font-medium text-slate-800">${escapeHtml(p.name)}</td>
+                              <tr class="${crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '')}">
+                                <td class="px-4 py-2">
+                                  <div class="font-medium text-slate-800">${escapeHtml(p.name)}</div>
+                                  ${delta ? `<div class="text-[11px] text-blue-700 font-semibold">Delta (${escapeHtml(delta.dateStr)}): Prev ${escapeHtml(delta.prevVal)}${escapeHtml(delta.diffStr)}</div>` : ''}
+                                </td>
                                 <td class="px-4 py-2">
                                   <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}" />
                                 </td>
                                 <td class="px-4 py-2">
-                                  ${fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>'}
+                                  ${crit ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">${crit}</span>` : (fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>')}
                                 </td>
                                 <td class="px-4 py-2 text-xs text-slate-600">${escapeHtml(p.unit)}</td>
                                 <td class="px-4 py-2 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
@@ -2164,6 +2510,19 @@
                 <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Save Lab Settings</button>
               </form>
 
+              <div class="mt-5 pt-4 border-t border-slate-200 space-y-2">
+                <h3 class="font-semibold text-slate-900 text-sm">Digital Pathologist Signature / Lab Seal (Offline A4 Reports)</h3>
+                <p class="text-xs text-slate-500">Upload a PNG/JPG signature or stamp to embed automatically on every verified A4 PDF report.</p>
+                <div class="flex items-center gap-3 flex-wrap">
+                  ${lab.settings.signatureDataUrl ? `<img src="${lab.settings.signatureDataUrl}" alt="Pathologist Signature" class="h-12 border border-slate-200 rounded bg-white p-1" />` : `<span class="text-xs text-slate-400">No signature uploaded</span>`}
+                  <label class="cursor-pointer px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">
+                    Upload Signature Image
+                    <input id="input-upload-signature" type="file" accept="image/*" class="hidden" />
+                  </label>
+                  ${lab.settings.signatureDataUrl ? `<button id="btn-clear-signature" type="button" class="px-2.5 py-1.5 rounded-lg text-rose-600 border border-rose-200 hover:bg-rose-50 text-xs font-semibold">Remove</button>` : ''}
+                </div>
+              </div>
+
               <div class="mt-6 pt-5 border-t border-slate-200">
                 <h3 class="font-semibold text-slate-900 mb-2">Collection Centers / Branches</h3>
                 <div class="flex flex-wrap gap-2 mb-3">
@@ -2243,9 +2602,11 @@
           const toggleList = [
             { k: 'dashboard', label: 'Accession Desk & KPIs' },
             { k: 'register', label: 'Patient Registration & Billing' },
+            { k: 'home_collection', label: 'Home Collection Dispatch Tracker' },
             { k: 'dues', label: 'Due Collection Desk' },
             { k: 'samples', label: 'Phlebotomy & Sample Vials' },
             { k: 'results', label: 'Result Entry Workbench' },
+            { k: 'patients', label: 'Patients & Clinical Trend Graphs' },
             { k: 'mis', label: 'Daily Collection & MIS Cash Register' },
             { k: 'doctors', label: 'Doctor Referrals & Commission' },
             { k: 'ops', label: 'Test Master, Inventory & Cashbook' },
@@ -2801,7 +3162,7 @@
                     </div>
                   ` : `<div class="h-24"></div>`}
 
-                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 border border-slate-300 rounded-lg p-3 mb-5 text-xs">
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 border border-slate-300 rounded-lg p-3 mb-4 text-xs">
                     <div><span class="text-slate-500">Patient Name:</span> <b class="text-sm">${escapeHtml(fullPatientName(o))}</b></div>
                     <div><span class="text-slate-500">Age / Sex:</span> <b>${o.age} Yrs / ${escapeHtml(o.gender)}</b></div>
                     <div class="text-right">${buildCode39Svg(o.sampleId, 24)}<div class="font-mono font-bold text-[10px]">${escapeHtml(o.sampleId)}</div></div>
@@ -2809,6 +3170,15 @@
                     <div><span class="text-slate-500">Sample Collected:</span> ${formatDateTime(collectedLog ? collectedLog.at : o.createdAt)}</div>
                     <div><span class="text-slate-500">Reported On:</span> ${formatDateTime(o.authorizedAt || (readyLog ? readyLog.at : Date.now()))}</div>
                   </div>
+
+                  ${(() => {
+                    const crits = collectOrderCriticalFindings(lab, o);
+                    if (!crits.length) return '';
+                    return `<div class="mb-4 p-2.5 rounded-lg border-2 border-red-600 bg-red-50 text-red-900 text-xs">
+                      <b>CRITICAL / PANIC VALUE ALERT:</b> ${crits.map(c => `${escapeHtml(c.paramName)}: <b>${escapeHtml(c.value)} ${escapeHtml(c.unit)}</b> [${c.level}]`).join(' • ')}
+                      <div class="text-[10px] text-red-700 mt-0.5">Immediate clinical correlation and physician notification recommended.</div>
+                    </div>`;
+                  })()}
 
                   <div class="space-y-5">
                     ${o.testIds.map(tid => {
@@ -2862,7 +3232,7 @@
                       <div class="text-[11px] text-slate-400">*** End of Report ***</div>
                     </div>
                     <div class="text-center">
-                      <div class="h-8"></div>
+                      ${lab.settings.signatureDataUrl ? `<img src="${lab.settings.signatureDataUrl}" alt="Signature" class="h-10 mx-auto mb-1 object-contain" />` : `<div class="h-8"></div>`}
                       <div class="border-t border-slate-400 pt-1 font-semibold">${escapeHtml(lab.settings.pathologistName)}</div>
                       <div class="text-slate-500">Consultant Pathologist</div>
                     </div>
@@ -2870,6 +3240,160 @@
                   <div class="mt-4 pt-2 border-t border-dashed border-slate-200 text-[10px] text-slate-500 text-center">
                     Note: Test results must be correlated clinically by the referring physician. Partial reproduction of this report is not permitted.
                   </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'patient-trends') {
+          const mob = String(ui.modal.mobile || '').replace(/\D/g, '').slice(-10);
+          const pName = ui.modal.name || 'Patient';
+          const visits = (lab.orders || [])
+            .filter(o => (mob && String(o.mobile || '').replace(/\D/g, '').slice(-10) === mob) || fullPatientName(o) === pName)
+            .sort((a, b) => a.createdAt - b.createdAt);
+
+          const paramCatalog = {};
+          (lab.tests || []).forEach(t => (t.params || []).forEach(p => { paramCatalog[p.key] = p; }));
+
+          const seriesMap = {};
+          visits.forEach(o => {
+            if (!o.results) return;
+            Object.keys(o.results).forEach(tid => {
+              const vals = (o.results[tid] && o.results[tid].values) || {};
+              Object.keys(vals).forEach(pk => {
+                const raw = String(vals[pk] || '').trim();
+                const num = parseFloat(raw);
+                if (!raw || isNaN(num)) return;
+                if (!seriesMap[pk]) seriesMap[pk] = [];
+                seriesMap[pk].push({
+                  sampleId: o.sampleId,
+                  raw,
+                  num,
+                  dateStr: new Date(o.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+                });
+              });
+            });
+          });
+          const paramKeys = Object.keys(seriesMap).sort((a, b) => seriesMap[b].length - seriesMap[a].length);
+          const activeKey = (ui.trendParamKey && seriesMap[ui.trendParamKey]) ? ui.trendParamKey : (paramKeys[0] || '');
+          const activeParam = paramCatalog[activeKey] || { name: activeKey, unit: '' };
+          const activePts = activeKey ? seriesMap[activeKey] : [];
+          const gender = (visits[visits.length - 1] && visits[visits.length - 1].gender) || 'Male';
+          const minRef = gender === 'Female' && activeParam.minF !== undefined ? activeParam.minF : activeParam.minM;
+          const maxRef = gender === 'Female' && activeParam.maxF !== undefined ? activeParam.maxF : activeParam.maxM;
+          const totalSpent = visits.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 class="font-bold text-slate-900 text-base">${escapeHtml(pName)} — Longitudinal Clinical History</h3>
+                    <p class="text-xs text-slate-500">Mobile: ${escapeHtml(ui.modal.mobile || '—')} • ${visits.length} Visit(s) • Lifetime Billed: ${formatCurrency(totalSpent)}</p>
+                  </div>
+                  <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Close</button>
+                </div>
+
+                ${paramKeys.length ? `
+                  <div class="space-y-2.5">
+                    <div class="flex flex-wrap gap-1.5">
+                      ${paramKeys.map(pk => {
+                        const meta = paramCatalog[pk] || { name: pk };
+                        return `<button data-pick-trend-param="${escapeHtml(pk)}" class="px-2.5 py-1 rounded-full text-xs font-semibold border ${pk === activeKey ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">${escapeHtml(meta.name)} (${seriesMap[pk].length})</button>`;
+                      }).join('')}
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-slate-600">
+                      <span><b>${escapeHtml(activeParam.name)}</b> (${escapeHtml(activeParam.unit || '—')}) • Ref: ${escapeHtml(formatRefRange(activeParam, gender))}</span>
+                      <span class="text-emerald-700 font-semibold">Green band = Normal range</span>
+                    </div>
+                    ${buildTrendSvg(activePts, minRef, maxRef)}
+                  </div>
+                ` : `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">No numeric lab results saved yet for this patient. Enter results across visits to see trend curves here.</div>`}
+
+                <div class="space-y-2">
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Visit & Report Timeline</h4>
+                  <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+                    ${visits.slice().reverse().map(v => `
+                      <div class="p-3 flex flex-wrap items-center justify-between gap-2 text-xs bg-white hover:bg-slate-50">
+                        <div>
+                          <div class="font-mono font-bold text-brand-800">${escapeHtml(v.sampleId)} <span class="font-sans font-normal text-slate-500">• ${formatDateTime(v.createdAt)}</span></div>
+                          <div class="text-slate-600 mt-0.5">${v.testIds.map(id => (lab.tests.find(t => t.id === id) || {}).code || id).join(', ')} • ${formatCurrency(v.netPayable)}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-2 py-0.5 rounded-full border font-semibold ${statusBadgeClass(v.status)}">${escapeHtml(v.status)}</span>
+                          <button data-print-bill="${v.id}" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 font-semibold">Bill</button>
+                          <button data-print-report="${v.id}" class="px-2.5 py-1 rounded bg-brand-600 hover:bg-brand-700 text-white font-semibold">Report</button>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'batch-reports') {
+          const readyList = filteredOrders().filter(o => o.status === 'Report Ready' || o.status === 'Delivered');
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-3xl w-full max-h-[92vh] overflow-y-auto">
+                <div class="no-print p-4 border-b border-slate-200 flex items-center justify-between gap-2 sticky top-0 bg-white z-10">
+                  <div>
+                    <h3 class="font-bold text-slate-900">Batch A4 Print Queue (${readyList.length} Ready Report${readyList.length === 1 ? '' : 's'})</h3>
+                    <p class="text-xs text-slate-500">Each report prints on a clean separate A4 sheet</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button id="btn-do-print" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Print All (${readyList.length})</button>
+                    <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Close</button>
+                  </div>
+                </div>
+                <div class="p-6 space-y-8 text-slate-900">
+                  ${readyList.map((o, idx) => `
+                    <div style="${idx < readyList.length - 1 ? 'page-break-after:always;padding-bottom:24px;border-bottom:2px dashed #cbd5e1;' : ''}">
+                      <div class="flex items-start justify-between border-b-2 border-brand-600 pb-3 mb-3">
+                        <div>
+                          <div class="text-lg font-extrabold text-brand-800 uppercase">${escapeHtml(lab.settings.labName)}</div>
+                          <div class="text-[11px] text-slate-600">${escapeHtml(lab.settings.address)} • Tel: ${escapeHtml(lab.settings.phone)}</div>
+                        </div>
+                        <div class="text-right">${buildCode39Svg(o.sampleId, 22)}<div class="font-mono text-[10px] font-bold">${escapeHtml(o.sampleId)}</div></div>
+                      </div>
+                      <div class="grid grid-cols-2 gap-1.5 bg-slate-50 border border-slate-300 rounded p-2.5 mb-3 text-xs">
+                        <div>Patient: <b>${escapeHtml(fullPatientName(o))}</b> (${o.age}Y/${escapeHtml(o.gender)})</div>
+                        <div>Ref. By: <b>${escapeHtml(o.doctorName)}</b></div>
+                        <div>Center: ${escapeHtml(o.branch)}</div>
+                        <div>Date: ${formatDateTime(o.authorizedAt || o.createdAt)}</div>
+                      </div>
+                      ${o.testIds.map(tid => {
+                        const test = lab.tests.find(x => x.id === tid);
+                        if (!test) return '';
+                        const entry = (o.results && o.results[tid]) || { values: {} };
+                        return `
+                          <div class="mb-3">
+                            <div class="font-bold text-xs uppercase bg-slate-100 px-2.5 py-1 border-l-4 border-brand-600 mb-1">${escapeHtml(test.name)}</div>
+                            <table class="w-full text-xs">
+                              <thead><tr class="border-b border-slate-300 text-slate-500"><th class="py-1 text-left">Parameter</th><th class="py-1 text-left">Value</th><th class="py-1 text-left">Unit</th><th class="py-1 text-left">Ref. Range</th></tr></thead>
+                              <tbody>
+                                ${test.params.map(p => {
+                                  const val = (entry.values || {})[p.key] || '—';
+                                  const fl = evaluateFlag(p, val, o.gender);
+                                  return `<tr class="border-b border-slate-100"><td class="py-1">${escapeHtml(p.name)}</td><td class="py-1 ${fl.cls}">${escapeHtml(val)} ${fl.flag || ''}</td><td class="py-1 text-slate-600">${escapeHtml(p.unit)}</td><td class="py-1 font-mono text-slate-600">${escapeHtml(formatRefRange(p, o.gender))}</td></tr>`;
+                                }).join('')}
+                              </tbody>
+                            </table>
+                          </div>
+                        `;
+                      }).join('')}
+                      <div class="mt-6 pt-3 border-t border-slate-300 flex justify-between items-end text-[11px]">
+                        <div>${escapeHtml(lab.settings.technicianName)}<br/><span class="text-slate-500">Lab Technologist</span></div>
+                        <div class="text-right">
+                          ${lab.settings.signatureDataUrl ? `<img src="${lab.settings.signatureDataUrl}" alt="Sig" class="h-8 ml-auto mb-1" />` : ''}
+                          <b>${escapeHtml(lab.settings.pathologistName)}</b><br/><span class="text-slate-500">Consultant Pathologist</span>
+                        </div>
+                      </div>
+                    </div>
+                  `).join('')}
                 </div>
               </div>
             </div>
@@ -3790,6 +4314,191 @@
             render();
           });
         });
+
+        // --- Advanced LIMS Event Bindings ---
+        const formQuickScan = document.getElementById('form-quick-scan');
+        if (formQuickScan) {
+          formQuickScan.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inp = document.getElementById('quick-scan-input');
+            const q = (inp && inp.value || '').trim().toLowerCase();
+            if (!q) return;
+            const match = (activeLab().orders || []).find(o => o.sampleId.toLowerCase() === q || o.sampleId.toLowerCase().includes(q) || o.mobile === q);
+            if (!match) {
+              alert('No sample found matching: ' + q);
+              return;
+            }
+            ui.selectedOrderId = match.id;
+            if (match.status === 'Report Ready' || match.status === 'Delivered') {
+              ui.modal = { type: 'report', orderId: match.id, letterhead: activeLab().settings.defaultLetterhead !== false };
+            } else {
+              ui.tab = 'results';
+            }
+            render();
+          });
+        }
+
+        const btnBatchPrint = document.getElementById('btn-batch-print-reports');
+        if (btnBatchPrint) {
+          btnBatchPrint.addEventListener('click', () => {
+            ui.modal = { type: 'batch-reports' };
+            render();
+          });
+        }
+
+        document.querySelectorAll('[data-open-trends]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.trendParamKey = '';
+            ui.modal = {
+              type: 'patient-trends',
+              mobile: btn.getAttribute('data-open-trends') || '',
+              name: btn.getAttribute('data-trend-name') || 'Patient'
+            };
+            render();
+          });
+        });
+        document.querySelectorAll('[data-pick-trend-param]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.trendParamKey = btn.getAttribute('data-pick-trend-param') || '';
+            render();
+          });
+        });
+
+        const btnNewHomeVisit = document.getElementById('btn-new-home-visit');
+        if (btnNewHomeVisit) {
+          btnNewHomeVisit.addEventListener('click', () => {
+            ui.reg.collectionType = 'Home Collection';
+            ui.tab = 'register';
+            render();
+          });
+        }
+        document.querySelectorAll('[data-home-field]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const ord = activeLab().orders.find(x => x.id === inp.getAttribute('data-home-id'));
+            if (!ord) return;
+            ord[inp.getAttribute('data-home-field')] = inp.value.trim();
+            saveState();
+          });
+        });
+        document.querySelectorAll('[data-home-advance]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ord = activeLab().orders.find(x => x.id === btn.getAttribute('data-home-advance'));
+            if (!ord) return;
+            const nxt = btn.getAttribute('data-home-next');
+            ord.homeStatus = nxt;
+            if ((nxt === 'Collected' || nxt === 'Lab Received') && ord.status === 'Registered') {
+              ord.status = 'Sample Collected';
+              ord.statusLog = ord.statusLog || [];
+              ord.statusLog.push({ status: 'Sample Collected', at: Date.now() });
+            }
+            saveState();
+            render();
+          });
+        });
+
+        const patSearch = document.getElementById('patient-dir-search');
+        if (patSearch) {
+          patSearch.addEventListener('input', () => {
+            const pos = patSearch.selectionStart;
+            ui.patientSearch = patSearch.value;
+            render();
+            const el = document.getElementById('patient-dir-search');
+            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+          });
+        }
+
+        const btnExportPatCsv = document.getElementById('btn-export-patients-csv');
+        if (btnExportPatCsv) {
+          btnExportPatCsv.addEventListener('click', () => {
+            const lab = activeLab();
+            const rows = [['Name', 'Age', 'Gender', 'Mobile', 'Total Visits', 'Lifetime Billed', 'Pending Due']];
+            const map = new Map();
+            (lab.orders || []).forEach(o => {
+              const k = o.mobile || o.patientId;
+              if (!map.has(k)) map.set(k, { name: fullPatientName(o), age: o.age, gender: o.gender, mobile: o.mobile, visits: 0, billed: 0, due: 0 });
+              const r = map.get(k);
+              r.visits += 1;
+              r.billed += Number(o.netPayable || 0);
+              r.due += Math.max(0, Number(o.netPayable || 0) - Number(o.amountPaid || 0));
+            });
+            map.forEach(r => rows.push([r.name, r.age, r.gender, r.mobile, r.visits, r.billed, r.due]));
+            downloadCsvFile(`PathoLab_Patients_${todayIso()}.csv`, rows);
+          });
+        }
+
+        const btnExportMisCsv = document.getElementById('btn-export-mis-csv');
+        if (btnExportMisCsv) {
+          btnExportMisCsv.addEventListener('click', () => {
+            const lab = activeLab();
+            const selDate = ui.misDate || '';
+            const dayOrders = filteredOrders().filter(o => !selDate || new Date(o.createdAt).toISOString().slice(0, 10) === selDate);
+            const rows = [['Sample ID', 'Date', 'Patient', 'Age/Sex', 'Mobile', 'Ref Doctor', 'Branch', 'Type', 'Tests', 'Status', 'Net Bill', 'Paid', 'Due', 'Mode', 'Outsource Lab']];
+            dayOrders.forEach(o => {
+              rows.push([
+                o.sampleId,
+                new Date(o.createdAt).toLocaleString('en-IN'),
+                fullPatientName(o),
+                `${o.age}Y/${o.gender}`,
+                o.mobile,
+                o.doctorName,
+                o.branch,
+                o.collectionType,
+                o.testIds.map(id => (lab.tests.find(t => t.id === id) || {}).code || id).join(' + '),
+                o.status,
+                o.netPayable,
+                o.amountPaid,
+                Math.max(0, (o.netPayable || 0) - (o.amountPaid || 0)),
+                o.paymentMode,
+                o.outsourceLab || 'In-House'
+              ]);
+            });
+            downloadCsvFile(`PathoLab_MIS_${selDate || 'ALL'}.csv`, rows);
+          });
+        }
+
+        const selOutsource = document.getElementById('res-outsource-lab');
+        if (selOutsource) {
+          selOutsource.addEventListener('change', () => {
+            const ord = activeLab().orders.find(x => x.id === ui.selectedOrderId);
+            if (!ord) return;
+            ord.outsourceLab = selOutsource.value || '';
+            if (!ord.outsourceLab) ord.outsourceCost = 0;
+            saveState();
+            render();
+          });
+        }
+        const inpOutCost = document.getElementById('res-outsource-cost');
+        if (inpOutCost) {
+          inpOutCost.addEventListener('change', () => {
+            const ord = activeLab().orders.find(x => x.id === ui.selectedOrderId);
+            if (!ord) return;
+            ord.outsourceCost = Math.max(0, Number(inpOutCost.value || 0));
+            saveState();
+          });
+        }
+
+        const inpSig = document.getElementById('input-upload-signature');
+        if (inpSig) {
+          inpSig.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+              activeLab().settings.signatureDataUrl = String(reader.result || '');
+              saveState();
+              render();
+            };
+            reader.readAsDataURL(file);
+          });
+        }
+        const btnClearSig = document.getElementById('btn-clear-signature');
+        if (btnClearSig) {
+          btnClearSig.addEventListener('click', () => {
+            activeLab().settings.signatureDataUrl = '';
+            saveState();
+            render();
+          });
+        }
       }
 
       function advanceOrderStatus(orderId, explicitStatus) {

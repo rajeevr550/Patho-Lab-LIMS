@@ -64,6 +64,7 @@ sealed interface SubScreenRoute {
     data class Receipt(val orderId: String) : SubScreenRoute
     data class ResultEntry(val orderId: String) : SubScreenRoute
     data class ReportPreview(val orderId: String) : SubScreenRoute
+    data class PatientHistory(val orderId: String) : SubScreenRoute
     data object SettingsBackup : SubScreenRoute
     data object StaffRoles : SubScreenRoute
     data object AdminPanel : SubScreenRoute
@@ -427,6 +428,7 @@ fun PathoLabApp(
                         order = order,
                         resolvedTests = resolvedTests,
                         existingResults = results,
+                        allOrders = orders,
                         onBack = { subRoute = SubScreenRoute.None },
                         onSaveResults = { records, markReady ->
                             viewModel.saveTestResults(order.id, records, markReady) {
@@ -457,6 +459,23 @@ fun PathoLabApp(
                         onBack = { subRoute = SubScreenRoute.None },
                         onEditResults = { subRoute = SubScreenRoute.ResultEntry(order.id) },
                         canEditResults = currentRole.canEnterResults
+                    )
+                } else {
+                    subRoute = SubScreenRoute.None
+                }
+            }
+
+            is SubScreenRoute.PatientHistory -> {
+                val order = findOrder(activeSub.orderId)
+                if (order != null) {
+                    PatientHistoryScreen(
+                        referenceOrder = order,
+                        allOrders = orders,
+                        allTests = tests,
+                        allResults = results,
+                        onBack = { subRoute = SubScreenRoute.None },
+                        onOpenReport = { target -> subRoute = SubScreenRoute.ReportPreview(target.id) },
+                        onOpenReceipt = { target -> subRoute = SubScreenRoute.Receipt(target.id) }
                     )
                 } else {
                     subRoute = SubScreenRoute.None
@@ -717,6 +736,8 @@ fun PathoLabApp(
                                             onCollectDue = { id, amt, mode -> viewModel.collectDue(id, amt, mode) },
                                             onLoadDemoData = { viewModel.loadDemoData() },
                                             expenses = expenses,
+                                            allTests = tests,
+                                            allResults = results,
                                             onPrintVialLabels = { order ->
                                                 PrintAndShareHelper.printVialBarcodeLabelsHtml(
                                                     context = context,
@@ -725,6 +746,7 @@ fun PathoLabApp(
                                                     settings = settings
                                                 )
                                             },
+                                            onOpenHistory = { order -> subRoute = SubScreenRoute.PatientHistory(order.id) },
                                             currentRole = currentRole,
                                             availableBranches = availableBranches,
                                             selectedBranch = selectedBranchFilter,

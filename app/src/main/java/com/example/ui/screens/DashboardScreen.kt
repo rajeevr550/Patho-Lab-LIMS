@@ -50,7 +50,10 @@ fun DashboardScreen(
     onCollectDue: (String, Double, PaymentMode) -> Unit,
     onLoadDemoData: () -> Unit,
     expenses: List<ExpenseRecord> = emptyList(),
+    allTests: List<TestDefinition> = emptyList(),
+    allResults: List<TestResultRecord> = emptyList(),
     onPrintVialLabels: (LabOrder) -> Unit = {},
+    onOpenHistory: (LabOrder) -> Unit = {},
     currentRole: StaffRole = StaffRole.ADMIN,
     availableBranches: List<String> = emptyList(),
     selectedBranch: String? = null,
@@ -191,6 +194,24 @@ fun DashboardScreen(
                                 Icon(Icons.Default.Summarize, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Daily MIS")
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    PrintAndShareHelper.shareDailyMisCsv(
+                                        context = context,
+                                        settings = settings,
+                                        orders = orders,
+                                        expenses = expenses,
+                                        branchLabel = selectedBranch ?: "All Branches"
+                                    )
+                                },
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier.testTag("dashboard_export_csv_button")
+                            ) {
+                                Icon(Icons.Default.TableView, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Export CSV")
                             }
                             if (orders.isEmpty() && currentRole.canManageStaffAndSettings) {
                                 OutlinedButton(
@@ -387,8 +408,14 @@ fun DashboardScreen(
                     SampleStatus.SAMPLE_COLLECTED -> SampleStatus.IN_PROCESS
                     else -> null
                 }
+                val tat = remember(order) { ClinicalInsightsHelper.computeTat(order) }
+                val criticalCount = remember(order, allTests, allResults) {
+                    ClinicalInsightsHelper.findOrderCriticalCount(order, allTests, allResults)
+                }
                 OrderQuickCard(
                     order = order,
+                    tat = tat,
+                    criticalCount = criticalCount,
                     canCollectSample = nextCollectStatus != null && currentRole.canAdvanceTo(nextCollectStatus),
                     canEnterResults = currentRole.canEnterResults,
                     canCollectDue = currentRole.canRegisterAndBill,
@@ -398,6 +425,7 @@ fun DashboardScreen(
                     onEnterResults = { onOpenResultEntry(order) },
                     onPrintBill = { onOpenReceipt(order) },
                     onPrintVialLabels = { onPrintVialLabels(order) },
+                    onOpenHistory = { onOpenHistory(order) },
                     onViewReport = { onOpenReport(order) },
                     onPayDue = { dueCollectionOrder = order }
                 )
@@ -421,6 +449,8 @@ fun DashboardScreen(
 @Composable
 private fun OrderQuickCard(
     order: LabOrder,
+    tat: TatInfo,
+    criticalCount: Int,
     canCollectSample: Boolean,
     canEnterResults: Boolean,
     canCollectDue: Boolean,
@@ -428,6 +458,7 @@ private fun OrderQuickCard(
     onEnterResults: () -> Unit,
     onPrintBill: () -> Unit,
     onPrintVialLabels: () -> Unit,
+    onOpenHistory: () -> Unit,
     onViewReport: () -> Unit,
     onPayDue: () -> Unit
 ) {
@@ -478,6 +509,44 @@ private fun OrderQuickCard(
                     )
                 }
                 SampleStatusChip(status = order.status)
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val tatBg = when (tat.severity) {
+                    TatSeverity.BREACHED -> FlagHighBg
+                    TatSeverity.WARNING -> WarningAmberBg
+                    TatSeverity.ON_TRACK -> TealPrimaryContainer
+                    TatSeverity.COMPLETED -> FlagNormalBg
+                }
+                val tatFg = when (tat.severity) {
+                    TatSeverity.BREACHED -> FlagHighRed
+                    TatSeverity.WARNING -> WarningAmber
+                    TatSeverity.ON_TRACK -> TealOnPrimaryContainer
+                    TatSeverity.COMPLETED -> FlagNormalGreen
+                }
+                Surface(color = tatBg, shape = RoundedCornerShape(6.dp)) {
+                    Text(
+                        text = if (tat.severity == TatSeverity.BREACHED) "TAT ${tat.label} • OVERDUE" else "TAT ${tat.label}",
+                        color = tatFg,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                if (criticalCount > 0) {
+                    Surface(color = FlagHighRed, shape = RoundedCornerShape(6.dp)) {
+                        Text(
+                            text = "CRITICAL ($criticalCount)",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
 
             Text(
@@ -578,6 +647,14 @@ private fun OrderQuickCard(
                     Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Vial", style = MaterialTheme.typography.labelMedium)
+                }
+                OutlinedButton(
+                    onClick = onOpenHistory,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.ShowChart, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Trends", style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = onViewReport,

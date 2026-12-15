@@ -182,6 +182,7 @@ private fun SampleQueueCard(
                             ),
                             color = MaterialTheme.colorScheme.primary
                         )
+                        val tat = remember(order) { ClinicalInsightsHelper.computeTat(order) }
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant
@@ -189,6 +190,26 @@ private fun SampleQueueCard(
                             Text(
                                 text = order.collectionType.label,
                                 style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = when (tat.severity) {
+                                TatSeverity.BREACHED -> com.example.ui.theme.FlagHighBg
+                                TatSeverity.WARNING -> com.example.ui.theme.WarningAmberBg
+                                else -> com.example.ui.theme.TealPrimaryContainer
+                            }
+                        ) {
+                            Text(
+                                text = "TAT ${tat.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = when (tat.severity) {
+                                    TatSeverity.BREACHED -> com.example.ui.theme.FlagHighRed
+                                    TatSeverity.WARNING -> com.example.ui.theme.WarningAmber
+                                    else -> com.example.ui.theme.TealOnPrimaryContainer
+                                },
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }

@@ -286,6 +286,41 @@ fun ReportPreviewScreen(
                         }
                     }
 
+                    val criticalFindings = remember(resolvedTests, resultsMap) {
+                        ClinicalInsightsHelper.collectCriticalFindings(
+                            resolvedTests = resolvedTests,
+                            valuesByTestId = resultsMap.mapValues { it.value.parameterValues }
+                        )
+                    }
+                    if (criticalFindings.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = FlagHighBg,
+                            border = BorderStroke(1.5.dp, FlagHighRed),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "CRITICAL / PANIC VALUE ALERT",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = FlagHighRed,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = criticalFindings.joinToString(" • ") {
+                                        "${it.paramName}: ${it.value} ${it.unit} [${it.level.label}]"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = FlagHighRed,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+
                     // Test Result Tables
                     resolvedTests.forEach { test ->
                         val res = resultsMap[test.id]

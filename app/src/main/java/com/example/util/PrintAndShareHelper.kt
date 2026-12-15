@@ -273,6 +273,21 @@ object PrintAndShareHelper {
         }
 
         val qrSvg = buildQrSvg("${order.sampleId}|${order.patientName}|${settings.registrationNo}")
+        val criticalFindings = ClinicalInsightsHelper.collectCriticalFindings(
+            resolvedTests = resolvedTests,
+            valuesByTestId = resultsMap.mapValues { it.value.parameterValues }
+        )
+        val criticalAlertHtml = if (criticalFindings.isNotEmpty()) {
+            val summary = criticalFindings.joinToString(" • ") {
+                "${escapeHtml(it.paramName)}: <strong>${escapeHtml(it.value)} ${escapeHtml(it.unit)}</strong> [${escapeHtml(it.level.label)}]"
+            }
+            """
+            <div style="border:2px solid #DC2626;background:#FEF2F2;color:#991B1B;border-radius:6px;padding:8px 10px;margin-bottom:12px;font-size:11.5px;">
+                <strong>CRITICAL / PANIC VALUE ALERT:</strong> $summary<br/>
+                <span style="font-size:10px;">Immediate clinical correlation &amp; physician review recommended.</span>
+            </div>
+            """.trimIndent()
+        } else ""
 
         val html = """
             <!DOCTYPE html>
@@ -317,6 +332,7 @@ object PrintAndShareHelper {
                         <div><strong>Collected:</strong> ${formatDateTime(collectedTime)} • <strong>Reported:</strong> ${formatDateTime(reportedTime)}</div>
                     </div>
                 </div>
+                $criticalAlertHtml
                 $testSections
                 <div class="sig-row">
                     <div style="display:flex;align-items:center;gap:8px;">
@@ -498,6 +514,26 @@ object PrintAndShareHelper {
         """.trimIndent()
 
         triggerWebPrint(context, "DailyMIS_${System.currentTimeMillis()}", html)
+    }
+
+    fun shareDailyMisCsv(
+        context: Context,
+        settings: LabSettings,
+        orders: List<LabOrder>,
+        expenses: List<ExpenseRecord>,
+        branchLabel: String
+    ) {
+        val csv = ClinicalInsightsHelper.buildDailyMisCsv(settings, orders, expenses, branchLabel)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_SUBJECT, "${settings.labName} - Daily MIS Register ($branchLabel)")
+            putExtra(Intent.EXTRA_TEXT, csv)
+        }
+        try {
+            context.startActivity(Intent.createChooser(intent, "Export MIS CSV / Excel"))
+        } catch (_: Exception) {
+            Toast.makeText(context, "Unable to open share sheet for CSV export", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun triggerWebPrint(context: Context, jobName: String, html: String) {
