@@ -147,6 +147,10 @@ private fun TestMasterSection(
     var search by remember { mutableStateOf("") }
     var editingTest by remember { mutableStateOf<TestDefinition?>(null) }
     var showTestDialog by remember { mutableStateOf(false) }
+    var editingPackage by remember { mutableStateOf<TestDefinition?>(null) }
+    var showPackageDialog by remember { mutableStateOf(false) }
+
+    val individualTests = remember(tests) { tests.filter { !it.isPackage } }
 
     val filtered = remember(tests, search) {
         val q = search.trim().lowercase()
@@ -177,16 +181,29 @@ private fun TestMasterSection(
                     modifier = Modifier.weight(1f)
                 )
                 if (canEdit) {
+                    FilledTonalButton(
+                        onClick = {
+                            editingPackage = null
+                            showPackageDialog = true
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("test_master_add_package_button")
+                    ) {
+                        Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Package")
+                    }
                     Button(
                         onClick = {
                             editingTest = null
                             showTestDialog = true
                         },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier.testTag("test_master_add_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add Test")
+                        Text("Test")
                     }
                 }
             }
@@ -246,12 +263,45 @@ private fun TestMasterSection(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(test.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(test.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                if (test.isPackage) {
+                                    Surface(color = EmeraldContainer, shape = RoundedCornerShape(6.dp)) {
+                                        Text(
+                                            "PACKAGE",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EmeraldOnTertiaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Text(
                                 "${test.code} • ${test.category} • ${if (test.isPackage) "${test.includedTestIds.size} tests bundled" else "${test.parameters.size} parameters"}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (test.isPackage && test.includedTestIds.isNotEmpty()) {
+                                val bundledCodes = test.includedTestIds.mapNotNull { cid ->
+                                    tests.firstOrNull { it.id == cid }?.code
+                                }
+                                val regularSum = test.includedTestIds.sumOf { cid ->
+                                    tests.firstOrNull { it.id == cid }?.price ?: 0.0
+                                }
+                                val savings = (regularSum - test.price).coerceAtLeast(0.0)
+                                Text(
+                                    text = buildString {
+                                        append("Includes: ${bundledCodes.joinToString(" + ")}")
+                                        if (savings > 0) append(" • Save ${formatRupee(savings)}")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FlagNormalGreen
+                                )
+                            }
                         }
                         Text(
                             formatRupee(test.price),
@@ -270,15 +320,20 @@ private fun TestMasterSection(
                             if (canEdit) {
                                 OutlinedButton(
                                     onClick = {
-                                        editingTest = test
-                                        showTestDialog = true
+                                        if (test.isPackage) {
+                                            editingPackage = test
+                                            showPackageDialog = true
+                                        } else {
+                                            editingTest = test
+                                            showTestDialog = true
+                                        }
                                     },
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                                 ) {
                                     Text("Edit", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
-                            if (!test.isPackage && canDelete) {
+                            if (canDelete) {
                                 TextButton(
                                     onClick = { onDeleteTest(test.id) },
                                     colors = ButtonDefaults.textButtonColors(contentColor = FlagHighRed),
@@ -304,6 +359,199 @@ private fun TestMasterSection(
             }
         )
     }
+
+    if (showPackageDialog) {
+        HealthPackageBuilderDialog(
+            initial = editingPackage,
+            availableTests = individualTests,
+            onDismiss = { showPackageDialog = false },
+            onSave = { pkg ->
+                onUpsertTest(pkg)
+                showPackageDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun HealthPackageBuilderDialog(
+    initial: TestDefinition?,
+    availableTests: List<TestDefinition>,
+    onDismiss: () -> Unit,
+    onSave: (TestDefinition) -> Unit
+) {
+    var code by remember { mutableStateOf(initial?.code ?: "PKG_WELLNESS") }
+    var name by remember { mutableStateOf(initial?.name ?: "") }
+    var priceText by remember { mutableStateOf((initial?.price ?: 999.0).toInt().toString()) }
+    var selectedIds by remember { mutableStateOf(initial?.includedTestIds?.toSet() ?: emptySet()) }
+
+    val regularTotal = remember(availableTests, selectedIds) {
+        availableTests.filter { it.id in selectedIds }.sumOf { it.price }
+    }
+    val packagePrice = priceText.toDoubleOrNull() ?: 0.0
+    val savings = (regularTotal - packagePrice).coerceAtLeast(0.0)
+    val savingsPct = if (regularTotal > 0) ((savings / regularTotal) * 100).toInt() else 0
+
+    fun applyPreset(presetCode: String, presetName: String, keywords: List<String>, suggestedDiscountPct: Double) {
+        code = presetCode
+        name = presetName
+        val matched = availableTests.filter { t ->
+            val hay = "${t.code} ${t.name}".lowercase()
+            keywords.any { kw -> hay.contains(kw) }
+        }.map { it.id }.toSet()
+        selectedIds = matched
+        val sum = availableTests.filter { it.id in matched }.sumOf { it.price }
+        if (sum > 0) {
+            val discounted = (sum * (1.0 - suggestedDiscountPct)).toInt()
+            priceText = ((discounted / 50) * 50).coerceAtLeast(100).toString()
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial == null) "Build Health Package" else "Edit Package: ${initial.code}") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("1-Tap Package Presets", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AssistChip(
+                        onClick = { applyPreset("PKG_FEVER", "Comprehensive Fever Panel", listOf("cbc", "widal", "dengue", "malaria", "urine"), 0.20) },
+                        label = { Text("Fever Panel") }
+                    )
+                    AssistChip(
+                        onClick = { applyPreset("PKG_DIAB", "Diabetes Care Profile", listOf("fbs", "sugar", "hba1c", "lipid", "kft", "urine"), 0.25) },
+                        label = { Text("Diabetes Profile") }
+                    )
+                    AssistChip(
+                        onClick = { applyPreset("PKG_FULL", "Full Body Wellness Checkup", listOf("cbc", "lft", "kft", "lipid", "tft", "fbs", "hba1c", "urine"), 0.30) },
+                        label = { Text("Full Body") }
+                    )
+                    AssistChip(
+                        onClick = { applyPreset("PKG_ANC", "Antenatal (ANC) Profile", listOf("cbc", "fbs", "tft", "urine"), 0.20) },
+                        label = { Text("Antenatal") }
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = code,
+                        onValueChange = { code = it.uppercase() },
+                        label = { Text("Pkg Code *") },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.45f)
+                    )
+                    OutlinedTextField(
+                        value = priceText,
+                        onValueChange = { priceText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Flat Price (₹) *") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.weight(0.55f)
+                    )
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Package Name *") },
+                    placeholder = { Text("e.g. Executive Full Body Checkup") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = EmeraldContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "${selectedIds.size} Tests Selected",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldOnTertiaryContainer
+                            )
+                            Text(
+                                "Regular Total: ${formatRupee(regularTotal)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = EmeraldOnTertiaryContainer
+                            )
+                        }
+                        if (savings > 0) {
+                            Text(
+                                "Save ${formatRupee(savings)} ($savingsPct%)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = FlagNormalGreen
+                            )
+                        }
+                    }
+                }
+
+                Text("Select Bundled Tests", style = MaterialTheme.typography.labelMedium)
+                availableTests.forEach { t ->
+                    val checked = t.id in selectedIds
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { isChecked ->
+                                    selectedIds = if (isChecked) selectedIds + t.id else selectedIds - t.id
+                                }
+                            )
+                            Column {
+                                Text(t.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text("${t.code} • ${t.tubeType.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        Text(formatRupee(t.price), style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFamily))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = code.isNotBlank() && name.isNotBlank() && selectedIds.isNotEmpty(),
+                onClick = {
+                    val price = priceText.toDoubleOrNull() ?: 0.0
+                    onSave(
+                        TestDefinition(
+                            id = initial?.id ?: RoomLimsRepository.newId("pkg"),
+                            code = code.trim(),
+                            name = name.trim(),
+                            category = "Health Package",
+                            tubeType = TubeType.SERUM,
+                            price = price,
+                            isPackage = true,
+                            includedTestIds = selectedIds.toList(),
+                            parameters = emptyList()
+                        )
+                    )
+                },
+                modifier = Modifier.testTag("save_health_package_button")
+            ) { Text("Save Package") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 @Composable

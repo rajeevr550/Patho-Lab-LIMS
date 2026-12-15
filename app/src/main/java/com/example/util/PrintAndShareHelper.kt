@@ -135,6 +135,196 @@ object PrintAndShareHelper {
         launchWhatsApp(context, order.patientMobile, msg)
     }
 
+    fun openWhatsAppDoctorStatement(
+        context: Context,
+        settings: LabSettings,
+        doctor: Doctor,
+        orders: List<LabOrder>,
+        settlements: List<DoctorSettlement>,
+        periodLabel: String
+    ) {
+        val totalBill = orders.sumOf { it.netPayable }
+        val earned = when (doctor.commissionType) {
+            CommissionType.PERCENT -> (totalBill * doctor.commissionValue) / 100.0
+            CommissionType.FIXED -> orders.size * doctor.commissionValue
+        }
+        val paid = settlements.sumOf { it.amount }
+        val pending = (earned - paid).coerceAtLeast(0.0)
+        val rateText = when (doctor.commissionType) {
+            CommissionType.PERCENT -> "${doctor.commissionValue.toInt()}% of bill"
+            CommissionType.FIXED -> "₹${doctor.commissionValue.toInt()}/case"
+        }
+        val msg = """
+*${settings.labName} — Referral Commission Statement*
+Period: *$periodLabel*
+Doctor: *${doctor.name}* (${doctor.clinicOrHospital.ifBlank { doctor.degree }})
+Rate: $rateText
+-------------------------
+Total Referrals: *${orders.size} cases*
+Total Billed: *₹${totalBill.toInt()}*
+Commission Earned: *₹${earned.toInt()}*
+Amount Settled: *₹${paid.toInt()}*
+*Net Payable Balance: ₹${pending.toInt()}*
+-------------------------
+Thank you for your continued association with ${settings.labName}!
+Contact: ${settings.phone}
+        """.trimIndent()
+        launchWhatsApp(context, doctor.phone, msg)
+    }
+
+    fun printDoctorCommissionStatementHtml(
+        context: Context,
+        settings: LabSettings,
+        doctor: Doctor,
+        orders: List<LabOrder>,
+        settlements: List<DoctorSettlement>,
+        periodLabel: String
+    ) {
+        val totalBill = orders.sumOf { it.netPayable }
+        val earned = when (doctor.commissionType) {
+            CommissionType.PERCENT -> (totalBill * doctor.commissionValue) / 100.0
+            CommissionType.FIXED -> orders.size * doctor.commissionValue
+        }
+        val paid = settlements.sumOf { it.amount }
+        val pending = (earned - paid).coerceAtLeast(0.0)
+        val rateLabel = when (doctor.commissionType) {
+            CommissionType.PERCENT -> "${doctor.commissionValue.toInt()}% of Net Bill"
+            CommissionType.FIXED -> "₹${doctor.commissionValue.toInt()} Fixed / Referral"
+        }
+
+        val orderRows = if (orders.isEmpty()) {
+            "<tr><td colspan='6' style='text-align:center;color:#64748B;padding:12px;'>No referrals recorded in this period.</td></tr>"
+        } else {
+            orders.sortedByDescending { it.createdAt }.joinToString("") { o ->
+                val comm = when (doctor.commissionType) {
+                    CommissionType.PERCENT -> (o.netPayable * doctor.commissionValue) / 100.0
+                    CommissionType.FIXED -> doctor.commissionValue
+                }
+                val testCodes = o.selectedTests.joinToString(", ") { it.code }
+                """
+                <tr>
+                    <td>${escapeHtml(formatDateTime(o.createdAt))}</td>
+                    <td style="font-family:monospace;font-weight:bold;">${escapeHtml(o.sampleId)}</td>
+                    <td>${escapeHtml(o.patientName)} <small style="color:#64748B;">(${o.patientAge}Y/${o.patientGender.label})</small></td>
+                    <td>${escapeHtml(testCodes)}</td>
+                    <td style="text-align:right;">₹${o.netPayable.toInt()}</td>
+                    <td style="text-align:right;font-weight:bold;color:#0B6E7E;">₹${comm.toInt()}</td>
+                </tr>
+                """.trimIndent()
+            }
+        }
+
+        val payoutRows = if (settlements.isEmpty()) {
+            "<tr><td colspan='3' style='text-align:center;color:#64748B;padding:10px;'>No payout vouchers recorded in this period.</td></tr>"
+        } else {
+            settlements.sortedByDescending { it.settledAt }.joinToString("") { s ->
+                """
+                <tr>
+                    <td>${escapeHtml(formatDateTime(s.settledAt))}</td>
+                    <td>${escapeHtml(s.note.ifBlank { "Commission Settlement Voucher" })}</td>
+                    <td style="text-align:right;font-weight:bold;color:#047857;">₹${s.amount.toInt()}</td>
+                </tr>
+                """.trimIndent()
+            }
+        }
+
+        val html = """
+            <!DOCTYPE html>
+            <html>
+            <head>
+            <meta charset="utf-8"/>
+            <style>
+                @page { size: A4; margin: 12mm; }
+                body { font-family: Arial, Helvetica, sans-serif; color: #0F172A; font-size: 11.5px; margin: 0; }
+                .top { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0B6E7E; padding-bottom: 10px; margin-bottom: 12px; }
+                .title { font-size: 19px; font-weight: bold; color: #0B6E7E; }
+                .sub { font-size: 11px; color: #475569; margin-top: 2px; }
+                .badge { background: #0B6E7E; color: #fff; font-weight: bold; padding: 6px 10px; border-radius: 5px; font-size: 11px; }
+                .doc-box { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px; padding: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; gap: 12px; }
+                .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+                .kpi { border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px; background: #fff; }
+                .kpi-lbl { font-size: 10px; color: #64748B; text-transform: uppercase; font-weight: bold; }
+                .kpi-val { font-size: 16px; font-weight: bold; margin-top: 3px; }
+                h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.4px; color: #0B6E7E; margin: 14px 0 6px; border-left: 4px solid #0B6E7E; padding-left: 8px; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+                th { text-align: left; background: #F1F5F9; padding: 6px 8px; font-size: 10.5px; color: #334155; border-bottom: 1px solid #CBD5E1; }
+                td { padding: 6px 8px; border-bottom: 1px solid #E2E8F0; font-size: 11px; }
+                .sigs { margin-top: 36px; display: flex; justify-content: space-between; font-size: 11px; }
+                .sig-box { width: 180px; border-top: 1px solid #475569; padding-top: 5px; text-align: center; }
+            </style>
+            </head>
+            <body>
+                <div class="top">
+                    <div>
+                        <div class="title">${escapeHtml(settings.labName)}</div>
+                        <div class="sub">${escapeHtml(settings.address)}</div>
+                        <div class="sub">Ph: ${escapeHtml(settings.phone)} | Reg: ${escapeHtml(settings.registrationNo)}</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="badge">COMMISSION STATEMENT</div>
+                        <div class="sub" style="margin-top:5px;">Period: <strong>${escapeHtml(periodLabel)}</strong></div>
+                        <div class="sub">Generated: ${escapeHtml(formatDateTime(System.currentTimeMillis()))}</div>
+                    </div>
+                </div>
+
+                <div class="doc-box">
+                    <div>
+                        <div style="font-size:14px;font-weight:bold;">${escapeHtml(doctor.name)}</div>
+                        <div class="sub">${escapeHtml(doctor.degree)} ${if (doctor.clinicOrHospital.isNotBlank()) "• " + escapeHtml(doctor.clinicOrHospital) else ""}</div>
+                        ${if (doctor.phone.isNotBlank()) "<div class='sub'>Phone: ${escapeHtml(doctor.phone)}</div>" else ""}
+                    </div>
+                    <div style="text-align:right;">
+                        <div class="sub">Commission Structure</div>
+                        <div style="font-size:13px;font-weight:bold;color:#0B6E7E;">${escapeHtml(rateLabel)}</div>
+                    </div>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi"><div class="kpi-lbl">Total Referrals</div><div class="kpi-val">${orders.size} Cases</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Total Billed</div><div class="kpi-val">₹${totalBill.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Earned / Paid</div><div class="kpi-val" style="color:#047857;">₹${earned.toInt()} / ₹${paid.toInt()}</div></div>
+                    <div class="kpi"><div class="kpi-lbl">Net Payable</div><div class="kpi-val" style="color:${if (pending > 0) "#C81E1E" else "#047857"};">₹${pending.toInt()}</div></div>
+                </div>
+
+                <h3>Patient Referral Details (${orders.size})</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Sample ID</th>
+                            <th>Patient</th>
+                            <th>Tests</th>
+                            <th style="text-align:right;">Net Bill</th>
+                            <th style="text-align:right;">Commission</th>
+                        </tr>
+                    </thead>
+                    <tbody>$orderRows</tbody>
+                </table>
+
+                <h3>Payout / Settlement Vouchers (${settlements.size})</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Settled On</th>
+                            <th>Payment Mode &amp; Voucher Note</th>
+                            <th style="text-align:right;">Amount Paid</th>
+                        </tr>
+                    </thead>
+                    <tbody>$payoutRows</tbody>
+                </table>
+
+                <div class="sigs">
+                    <div class="sig-box"><strong>Authorized Signatory</strong><br/>${escapeHtml(settings.labName)}</div>
+                    <div class="sig-box"><strong>Doctor / Receiver Signature</strong><br/>${escapeHtml(doctor.name)}</div>
+                </div>
+            </body>
+            </html>
+        """.trimIndent()
+
+        val safeName = doctor.name.replace(Regex("[^A-Za-z0-9_]"), "_")
+        triggerWebPrint(context, "Commission_${safeName}_${periodLabel.replace(" ", "_")}", html)
+    }
+
     private fun launchWhatsApp(context: Context, rawMobile: String, message: String) {
         val digits = rawMobile.filter { it.isDigit() }
         val phoneWithCountry = when {

@@ -1,9 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -12,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,7 +26,43 @@ import com.example.ui.components.formatRupee
 import com.example.ui.theme.*
 import com.example.ui.viewmodel.DoctorLedgerSummary
 import com.example.util.PrintAndShareHelper
+import java.util.Calendar
 
+private enum class StatementPeriod(val label: String) {
+    ALL_TIME("All Time"),
+    THIS_MONTH("This Month"),
+    LAST_MONTH("Last Month"),
+    LAST_30_DAYS("Last 30 Days")
+}
+
+private fun periodRangeMillis(period: StatementPeriod): Pair<Long, Long> {
+    val now = System.currentTimeMillis()
+    val cal = Calendar.getInstance()
+    return when (period) {
+        StatementPeriod.ALL_TIME -> 0L to Long.MAX_VALUE
+        StatementPeriod.LAST_30_DAYS -> (now - 30L * 24L * 60L * 60L * 1000L) to now
+        StatementPeriod.THIS_MONTH -> {
+            cal.set(Calendar.DAY_OF_MONTH, 1)
+            cal.set(Calendar.HOUR_OF_DAY, 0)
+            cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
+            cal.timeInMillis to now
+        }
+        StatementPeriod.LAST_MONTH -> {
+            cal.set(Calendar.DAY_OF_MONTH, 1)
+            cal.set(Calendar.HOUR_OF_DAY, 0)
+            cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0)
+            cal.set(Calendar.MILLISECOND, 0)
+            val endOfLastMonth = cal.timeInMillis - 1L
+            cal.add(Calendar.MONTH, -1)
+            cal.timeInMillis to endOfLastMonth
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DoctorReferralScreen(
     ledgers: List<DoctorLedgerSummary>,
@@ -31,15 +70,53 @@ fun DoctorReferralScreen(
     onUpsertDoctor: (Doctor) -> Unit,
     onDeleteDoctor: (String) -> Unit,
     onRecordSettlement: (String, Double, String) -> Unit,
+    orders: List<LabOrder> = emptyList(),
+    settings: LabSettings = LabSettings(),
     currentRole: StaffRole = StaffRole.ADMIN,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var editingDoctor by remember { mutableStateOf<Doctor?>(null) }
     var showDoctorDialog by remember { mutableStateOf(false) }
     var settlingLedger by remember { mutableStateOf<DoctorLedgerSummary?>(null) }
+    var selectedPeriod by remember { mutableStateOf(StatementPeriod.THIS_MONTH) }
 
-    val totalCommissionEarned = remember(ledgers) { ledgers.sumOf { it.commissionEarned } }
-    val totalPendingPayout = remember(ledgers) { ledgers.sumOf { it.pendingSettlement } }
+    val (fromMillis, toMillis) = remember(selectedPeriod) { periodRangeMillis(selectedPeriod) }
+
+    val periodOrders = remember(orders, fromMillis, toMillis) {
+        orders.filter { it.createdAt in fromMillis..toMillis }
+    }
+    val periodSettlements = remember(settlements, fromMillis, toMillis) {
+        settlements.filter { it.settledAt in fromMillis..toMillis }
+    }
+
+    val effectiveLedgers = remember(ledgers, periodOrders, periodSettlements, selectedPeriod) {
+        if (selectedPeriod == StatementPeriod.ALL_TIME && orders.isEmpty()) {
+            ledgers
+        } else {
+            ledgers.map { base ->
+                val doc = base.doctor
+                val docOrders = periodOrders.filter { it.doctorId == doc.id }
+                val totalBill = docOrders.sumOf { it.netPayable }
+                val earned = when (doc.commissionType) {
+                    CommissionType.PERCENT -> (totalBill * doc.commissionValue) / 100.0
+                    CommissionType.FIXED -> docOrders.size * doc.commissionValue
+                }
+                val paid = periodSettlements.filter { it.doctorId == doc.id }.sumOf { it.amount }
+                DoctorLedgerSummary(
+                    doctor = doc,
+                    totalPatients = docOrders.size,
+                    totalBilling = totalBill,
+                    commissionEarned = earned,
+                    commissionPaid = paid,
+                    pendingSettlement = (earned - paid).coerceAtLeast(0.0)
+                )
+            }
+        }
+    }
+
+    val totalCommissionEarned = remember(effectiveLedgers) { effectiveLedgers.sumOf { it.commissionEarned } }
+    val totalPendingPayout = remember(effectiveLedgers) { effectiveLedgers.sumOf { it.pendingSettlement } }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -55,7 +132,7 @@ fun DoctorReferralScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Doctor Referral & Ledger", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Track referrals, commission % / fixed rates & settlements",
+                        "Monthly PDF statements, commission vouchers & payouts",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -76,15 +153,41 @@ fun DoctorReferralScreen(
             }
         }
 
+        // Statement Period Filter Bar
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Default.DateRange,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                StatementPeriod.entries.forEach { period ->
+                    FilterChip(
+                        selected = selectedPeriod == period,
+                        onClick = { selectedPeriod = period },
+                        label = { Text(period.label) },
+                        modifier = Modifier.testTag("doctor_period_${period.name.lowercase()}")
+                    )
+                }
+            }
+        }
+
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 KpiMetricCard(
-                    title = "Commission Earned",
+                    title = "Earned (${selectedPeriod.label})",
                     value = formatRupee(totalCommissionEarned),
-                    subtitle = "${ledgers.count { it.totalPatients > 0 }} active doctors",
+                    subtitle = "${effectiveLedgers.count { it.totalPatients > 0 }} active doctors",
                     icon = Icons.Default.MedicalServices,
                     accentColor = ClinicalBlueSecondary,
                     modifier = Modifier.weight(1f)
@@ -92,7 +195,7 @@ fun DoctorReferralScreen(
                 KpiMetricCard(
                     title = "Pending Payout",
                     value = formatRupee(totalPendingPayout),
-                    subtitle = "Unsettled commission",
+                    subtitle = "Unsettled balance",
                     icon = Icons.Default.Payments,
                     accentColor = if (totalPendingPayout > 0) WarningAmber else FlagNormalGreen,
                     modifier = Modifier.weight(1f)
@@ -100,9 +203,16 @@ fun DoctorReferralScreen(
             }
         }
 
-        items(ledgers, key = { it.doctor.id }) { item ->
+        items(effectiveLedgers, key = { it.doctor.id }) { item ->
             val doc = item.doctor
             val isSettled = item.pendingSettlement <= 0.0
+            val docPeriodOrders = remember(periodOrders, doc.id) {
+                periodOrders.filter { it.doctorId == doc.id }
+            }
+            val docPeriodSettlements = remember(periodSettlements, doc.id) {
+                periodSettlements.filter { it.doctorId == doc.id }
+            }
+
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surface,
@@ -158,9 +268,10 @@ fun DoctorReferralScreen(
                         LedgerStat("Paid", formatRupee(item.commissionPaid))
                     }
 
-                    Row(
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         if (item.pendingSettlement > 0 && currentRole.canSettleCommissions) {
                             Button(
@@ -172,6 +283,42 @@ fun DoctorReferralScreen(
                                 Spacer(Modifier.width(4.dp))
                                 Text("Settle Payout", style = MaterialTheme.typography.labelMedium)
                             }
+                        }
+                        FilledTonalButton(
+                            onClick = {
+                                PrintAndShareHelper.printDoctorCommissionStatementHtml(
+                                    context = context,
+                                    settings = settings,
+                                    doctor = doc,
+                                    orders = docPeriodOrders,
+                                    settlements = docPeriodSettlements,
+                                    periodLabel = selectedPeriod.label
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("doctor_pdf_statement_${doc.id}")
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("PDF Statement", style = MaterialTheme.typography.labelMedium)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                PrintAndShareHelper.openWhatsAppDoctorStatement(
+                                    context = context,
+                                    settings = settings,
+                                    doctor = doc,
+                                    orders = docPeriodOrders,
+                                    settlements = docPeriodSettlements,
+                                    periodLabel = selectedPeriod.label
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("doctor_whatsapp_${doc.id}")
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(15.dp), tint = FlagNormalGreen)
+                            Spacer(Modifier.width(4.dp))
+                            Text("WhatsApp", style = MaterialTheme.typography.labelMedium, color = FlagNormalGreen)
                         }
                         if (currentRole.canManageDoctors) {
                             OutlinedButton(
@@ -198,11 +345,14 @@ fun DoctorReferralScreen(
             }
         }
 
-        if (settlements.isNotEmpty()) {
+        if (periodSettlements.isNotEmpty()) {
             item {
-                Text("Recent Commission Settlements", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Commission Settlement Vouchers (${selectedPeriod.label})",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
-            items(settlements.take(8), key = { it.id }) { s ->
+            items(periodSettlements.take(15), key = { it.id }) { s ->
                 val docName = ledgers.firstOrNull { it.doctor.id == s.doctorId }?.doctor?.name ?: "Doctor"
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -248,6 +398,7 @@ fun DoctorReferralScreen(
     settlingLedger?.let { ledger ->
         SettlementDialog(
             ledger = ledger,
+            periodLabel = selectedPeriod.label,
             onDismiss = { settlingLedger = null },
             onConfirm = { amt, note ->
                 onRecordSettlement(ledger.doctor.id, amt, note)
@@ -356,34 +507,47 @@ private fun DoctorFormDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettlementDialog(
     ledger: DoctorLedgerSummary,
+    periodLabel: String,
     onDismiss: () -> Unit,
     onConfirm: (Double, String) -> Unit
 ) {
     var amountText by remember { mutableStateOf(ledger.pendingSettlement.toInt().toString()) }
-    var note by remember { mutableStateOf("Monthly settlement") }
+    var selectedMode by remember { mutableStateOf("UPI") }
+    var refNote by remember { mutableStateOf("$periodLabel settlement") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Settle Commission") },
+        title = { Text("Record Payout Voucher") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(ledger.doctor.name, fontWeight = FontWeight.Bold)
-                Text("Pending Commission: ${formatRupee(ledger.pendingSettlement)}", color = WarningAmber)
+                Text("Pending Commission: ${formatRupee(ledger.pendingSettlement)}", color = WarningAmber, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                    label = { Text("Amount Paid (₹)") },
+                    label = { Text("Payout Amount (₹)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text("Payment Mode", style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("Cash", "UPI", "Bank Transfer", "Cheque").forEach { mode ->
+                        FilterChip(
+                            selected = selectedMode == mode,
+                            onClick = { selectedMode = mode },
+                            label = { Text(mode) }
+                        )
+                    }
+                }
                 OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Payment Note (UPI / Cash)") },
+                    value = refNote,
+                    onValueChange = { refNote = it },
+                    label = { Text("Voucher Ref / Note") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -393,9 +557,13 @@ private fun SettlementDialog(
             Button(
                 onClick = {
                     val amt = amountText.toDoubleOrNull() ?: 0.0
-                    if (amt > 0) onConfirm(amt, note)
-                }
-            ) { Text("Mark Paid") }
+                    if (amt > 0) {
+                        val combinedNote = "[$selectedMode] ${refNote.trim().ifBlank { "Commission settlement" }}"
+                        onConfirm(amt, combinedNote)
+                    }
+                },
+                modifier = Modifier.testTag("confirm_doctor_settlement_button")
+            ) { Text("Record Payout") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

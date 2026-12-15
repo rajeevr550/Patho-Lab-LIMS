@@ -50,6 +50,20 @@ fun RegistrationBillingScreen(
     currentRole: StaffRole = StaffRole.ADMIN,
     availableBranches: List<String> = settings.effectiveBranches(),
     selectedBranchFilter: String? = null,
+    onSubmitCampOrder: ((
+        patientName: String,
+        age: Int,
+        gender: Gender,
+        mobile: String,
+        doctor: Doctor?,
+        collectionCenter: String,
+        collectionType: CollectionType,
+        selectedTests: List<TestDefinition>,
+        discountType: DiscountType,
+        discountValue: Double,
+        amountPaid: Double,
+        paymentMode: PaymentMode
+    ) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     if (!currentRole.canRegisterAndBill) {
@@ -105,6 +119,14 @@ fun RegistrationBillingScreen(
     var paymentMode by remember { mutableStateOf(PaymentMode.CASH) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
+    // Health Camp Bulk Mode state
+    var campModeEnabled by remember { mutableStateOf(false) }
+    var campName by remember { mutableStateOf("Community Health Camp") }
+    var freeCampMode by remember { mutableStateOf(false) }
+    var campCount by remember { mutableIntStateOf(0) }
+    var campTotalBilled by remember { mutableDoubleStateOf(0.0) }
+    var lastCampSavedName by remember { mutableStateOf<String?>(null) }
+
     val selectedTestsList = remember(tests, selectedTestIds) {
         tests.filter { it.id in selectedTestIds }
     }
@@ -152,6 +174,127 @@ fun RegistrationBillingScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+
+        // Health Camp Fast Bulk Billing Banner
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (campModeEnabled) EmeraldContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    width = if (campModeEnabled) 1.5.dp else 1.dp,
+                    color = if (campModeEnabled) FlagNormalGreen else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.Campaign,
+                                contentDescription = null,
+                                tint = if (campModeEnabled) FlagNormalGreen else MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    "Health Camp Mode (Fast Bulk Entry)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    if (campModeEnabled) "Package/Tests stay locked — save & immediately enter next patient"
+                                    else "Turn ON for medical camps, corporate drives & rapid bulk registration",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = campModeEnabled,
+                            onCheckedChange = { enabled ->
+                                campModeEnabled = enabled
+                                if (enabled) {
+                                    collectionCenter = "Camp: ${campName.trim().ifBlank { "Health Camp" }}"
+                                } else {
+                                    collectionCenter = selectedBranchFilter ?: settings.defaultCollectionCenter
+                                    freeCampMode = false
+                                }
+                            },
+                            modifier = Modifier.testTag("reg_camp_mode_switch")
+                        )
+                    }
+
+                    AnimatedVisibility(visible = campModeEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = campName,
+                                onValueChange = {
+                                    campName = it
+                                    collectionCenter = "Camp: ${it.trim().ifBlank { "Health Camp" }}"
+                                },
+                                label = { Text("Camp Name / Venue") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().testTag("reg_camp_name_input")
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                FilterChip(
+                                    selected = freeCampMode,
+                                    onClick = {
+                                        freeCampMode = !freeCampMode
+                                        if (freeCampMode) {
+                                            discountType = DiscountType.PERCENT
+                                            discountText = "100"
+                                            userEditedPaid = false
+                                        } else {
+                                            discountType = DiscountType.AMOUNT
+                                            discountText = "0"
+                                            userEditedPaid = false
+                                        }
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.VolunteerActivism, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                    label = { Text("Free / Sponsored Camp (100% Off)") }
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(1.dp, FlagNormalGreen)
+                                ) {
+                                    Text(
+                                        text = "Camp: $campCount pts • ${formatRupee(campTotalBilled)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = FlagNormalGreen,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (lastCampSavedName != null) {
+                                Text(
+                                    text = "✓ Saved: $lastCampSavedName — ready for next patient!",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = FlagNormalGreen
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Patient Demographics Section
@@ -614,31 +757,67 @@ fun RegistrationBillingScreen(
                                 selectedTestsList.isEmpty() -> validationError = "Select at least one test or package."
                                 else -> {
                                     validationError = null
-                                    onSubmitOrder(
-                                        patientName.trim(),
-                                        ageInt,
-                                        gender,
-                                        mobile,
-                                        selectedDoctor,
-                                        collectionCenter,
-                                        collectionType,
-                                        selectedTestsList,
-                                        discountType,
-                                        discountRaw,
-                                        amountPaid,
-                                        paymentMode
-                                    )
+                                    val effectiveCenter = if (campModeEnabled) {
+                                        "Camp: ${campName.trim().ifBlank { "Health Camp" }}"
+                                    } else collectionCenter
+                                    if (campModeEnabled && onSubmitCampOrder != null) {
+                                        val savedName = patientName.trim()
+                                        onSubmitCampOrder(
+                                            savedName,
+                                            ageInt,
+                                            gender,
+                                            mobile,
+                                            selectedDoctor,
+                                            effectiveCenter,
+                                            collectionType,
+                                            selectedTestsList,
+                                            discountType,
+                                            discountRaw,
+                                            amountPaid,
+                                            paymentMode
+                                        )
+                                        campCount += 1
+                                        campTotalBilled += netPayable
+                                        lastCampSavedName = savedName
+                                        mobile = ""
+                                        patientName = ""
+                                        ageText = ""
+                                        returningFound = false
+                                        userEditedPaid = false
+                                    } else {
+                                        onSubmitOrder(
+                                            patientName.trim(),
+                                            ageInt,
+                                            gender,
+                                            mobile,
+                                            selectedDoctor,
+                                            effectiveCenter,
+                                            collectionType,
+                                            selectedTestsList,
+                                            discountType,
+                                            discountRaw,
+                                            amountPaid,
+                                            paymentMode
+                                        )
+                                    }
                                 }
                             }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
-                            .testTag("reg_submit_order_button")
+                            .testTag(if (campModeEnabled) "reg_submit_camp_button" else "reg_submit_order_button")
                     ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null)
+                        Icon(
+                            if (campModeEnabled) Icons.Default.FastForward else Icons.Default.CheckCircle,
+                            contentDescription = null
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("Generate Sample ID & Bill Receipt", fontWeight = FontWeight.Bold)
+                        Text(
+                            if (campModeEnabled) "Save & Next Camp Patient (#${campCount + 1})"
+                            else "Generate Sample ID & Bill Receipt",
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }

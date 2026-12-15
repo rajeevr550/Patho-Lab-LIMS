@@ -782,7 +782,24 @@ fun PathoLabApp(
                                             },
                                             currentRole = currentRole,
                                             availableBranches = availableBranches,
-                                            selectedBranchFilter = selectedBranchFilter
+                                            selectedBranchFilter = selectedBranchFilter,
+                                            onSubmitCampOrder = { name, age, gender, mobile, doc, center, colType, selTests, dType, dVal, paid, mode ->
+                                                viewModel.registerOrder(
+                                                    patientName = name,
+                                                    age = age,
+                                                    gender = gender,
+                                                    mobile = mobile,
+                                                    doctor = doc,
+                                                    collectionCenter = center,
+                                                    collectionType = colType,
+                                                    selectedTestDefs = selTests,
+                                                    discountType = dType,
+                                                    discountValue = dVal,
+                                                    amountPaid = paid,
+                                                    paymentMode = mode,
+                                                    onCreated = { }
+                                                )
+                                            }
                                         )
 
                                         MainNavTab.SAMPLES -> SampleTrackingScreen(
@@ -811,6 +828,8 @@ fun PathoLabApp(
                                             onUpsertDoctor = { viewModel.upsertDoctor(it) },
                                             onDeleteDoctor = { viewModel.deleteDoctor(it) },
                                             onRecordSettlement = { docId, amt, note -> viewModel.recordDoctorSettlement(docId, amt, note) },
+                                            orders = filteredOrdersByBranch,
+                                            settings = settings,
                                             currentRole = currentRole
                                         )
 
