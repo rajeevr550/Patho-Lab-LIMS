@@ -1027,6 +1027,7 @@
         selectedOrderId: null,
         modal: null,
         includeLetterhead: true,
+        includeFootnotes: true,
         reg: {
           title: 'Mr.',
           mobile: '',
@@ -1054,6 +1055,23 @@
         adminEditingTestId: null
       };
 
+      const WA_TEMPLATE_PRESETS_WEB = {
+        en: {
+          receipt: '*{labName}*\nBranch: {branch}\nSample ID: *{sampleId}*\nPatient: {patientName} ({ageSex})\nTests: {tests}\nNet Bill: {netBill} | Paid: {paid} | Due: {due}\nDate: {date}\nThank you for trusting {labName}!',
+          report: '*{labName} — Lab Report Ready*\nPatient: *{patientName}* ({ageSex})\nSample ID: *{sampleId}* ({branch})\nRef. By: {doctor}\n\n{summary}\n\nPlease find your detailed A4 PDF/printed report attached or collect at reception.',
+          recollection: '*{labName} — Sample Recollection Request*\nDear {patientName},\nYour sample (*{sampleId}*) requires a fresh recollection due to: *{reason}*.\nPlease visit *{branch}* (or reply for free Home Recollection) so we can deliver an accurate report promptly.\nContact: {phone}',
+          dueReminder: '*{labName} — Payment Reminder*\nDear {patientName},\nA balance of *{due}* is pending for Sample ID *{sampleId}* ({branch}).\nNet Bill: {netBill} | Paid: {paid}.\nKindly clear the balance via Cash/UPI at reception or contact {phone} to release your final report.\nThank you!',
+          homeVisit: '*{labName} — Home Sample Collection*\nPatient: {patientName}\nSample ID: *{sampleId}*\nPhlebotomist: {phlebotomist}\nSlot: {slot} | Status: {status}\n{addressLine}Tip: Maintain 8–12 hrs overnight fasting (plain water allowed) for Fasting Sugar / Lipid Profile.\nFor assistance call: {phone}'
+        },
+        hi: {
+          receipt: '*{labName}*\nशाखा: {branch}\nसैंपल आईडी: *{sampleId}*\nमरीज़: {patientName} ({ageSex})\nजांच: {tests}\nकुल बिल: {netBill} | जमा: {paid} | बकाया: {due}\nदिनांक: {date}\n{labName} पर विश्वास के लिए धन्यवाद!',
+          report: '*{labName} — लैब रिपोर्ट तैयार है*\nमरीज़: *{patientName}* ({ageSex})\nसैंपल आईडी: *{sampleId}* ({branch})\nडॉक्टर: {doctor}\n\n{summary}\n\nअपनी विस्तृत A4 रिपोर्ट काउंटर से प्राप्त करें या संलग्न PDF देखें।',
+          recollection: '*{labName} — सैंपल दोबारा लेने का अनुरोध*\nनमस्ते {patientName},\nआपके सैंपल (*{sampleId}*) की सटीक रिपोर्ट के लिए दोबारा सैंपल लेना आवश्यक है। कारण: *{reason}*।\nकृपया *{branch}* पर पधारें या निःशुल्क होम कलेक्शन के लिए उत्तर दें।\nसंपर्क: {phone}',
+          dueReminder: '*{labName} — बकाया राशि अनुस्मारक*\nनमस्ते {patientName},\nसैंपल आईडी *{sampleId}* ({branch}) के लिए *{due}* राशि बकाया है।\nकुल बिल: {netBill} | जमा: {paid}।\nकृपया काउंटर पर या UPI द्वारा भुगतान करें। सहायता हेतु कॉल करें: {phone}।\nधन्यवाद!',
+          homeVisit: '*{labName} — होम सैंपल कलेक्शन*\nमरीज़: {patientName}\nसैंपल आईडी: *{sampleId}*\nफ्लेबोटोमिस्ट: {phlebotomist}\nसमय: {slot} | स्थिति: {status}\n{addressLine}निर्देश: फास्टिंग शुगर / लिपिड प्रोफाइल के लिए 8–12 घंटे खाली पेट रहें (सादा पानी पी सकते हैं)।\nसंपर्क: {phone}'
+        }
+      };
+
       function ensureAdminConfig(lab) {
         if (!lab.settings.samplePrefix) lab.settings.samplePrefix = 'LAB';
         if (!lab.settings.features) {
@@ -1076,6 +1094,18 @@
         if (lab.settings.defaultLetterhead === undefined) {
           lab.settings.defaultLetterhead = true;
         }
+        if (lab.settings.includeFootnotes === undefined) {
+          lab.settings.includeFootnotes = true;
+        }
+        if (!lab.settings.whatsappLang) lab.settings.whatsappLang = 'en';
+        const waDef = WA_TEMPLATE_PRESETS_WEB[lab.settings.whatsappLang] || WA_TEMPLATE_PRESETS_WEB.en;
+        if (!lab.settings.whatsappTemplates || typeof lab.settings.whatsappTemplates !== 'object') {
+          lab.settings.whatsappTemplates = Object.assign({}, waDef);
+        } else {
+          Object.keys(waDef).forEach(k => {
+            if (!lab.settings.whatsappTemplates[k]) lab.settings.whatsappTemplates[k] = waDef[k];
+          });
+        }
         if (!lab.settings.clinicalTemplatesSeeded) {
           lab.tests = lab.tests || [];
           const existingIds = new Set(lab.tests.map(t => t.id));
@@ -1088,6 +1118,73 @@
           lab.settings.clinicalTemplatesSeeded = true;
         }
         if (db.adminPin === undefined) db.adminPin = '';
+      }
+
+      function renderWaTemplateWeb(template, vars) {
+        let out = String(template || '');
+        Object.keys(vars || {}).forEach(k => {
+          out = out.split('{' + k + '}').join(vars[k] === undefined || vars[k] === null ? '' : String(vars[k]));
+        });
+        return out;
+      }
+
+      function normalizeWaPhoneWeb(mobile) {
+        const num = String(mobile || '').replace(/\D/g, '');
+        return num.length === 10 ? '91' + num : num;
+      }
+
+      function getDefaultClinicalFootnoteWeb(test) {
+        if (!test) return '';
+        const k = `${test.code || ''} ${test.name || ''} ${test.category || ''}`.toUpperCase();
+        if (k.includes('HBA1C') || k.includes('GLYCOSYLATED')) {
+          return 'ADA Reference Guide: Normal < 5.7% | Prediabetes 5.7% – 6.4% | Diabetes >= 6.5%. Target for most non-pregnant diabetic adults is < 7.0%. Reflects average blood glucose over the past 2–3 months; hemoglobinopathies or recent transfusion may alter values.';
+        }
+        if (k.includes('TFT') || k.includes('THYROID') || k.includes('TSH')) {
+          return 'Interpretation: Elevated TSH with low Free T4 suggests Primary Hypothyroidism; low TSH with high Free T4/T3 suggests Hyperthyroidism. Subclinical patterns require repeat testing after 6–8 weeks and clinical correlation.';
+        }
+        if (k.includes('LIPID') || k.includes('CHOLESTEROL')) {
+          return 'NCEP ATP-III Guide: Desirable Total Cholesterol < 200 mg/dL, LDL < 100 mg/dL (High-risk < 70 mg/dL), Triglycerides < 150 mg/dL, HDL > 40 mg/dL (M) / > 50 mg/dL (F). 10–12 hr fasting sample recommended.';
+        }
+        if (k.includes('FBS') || k.includes('PPBS') || k.includes('RBS') || k.includes('SUGAR') || k.includes('GLUCOSE')) {
+          return 'ADA Glucose Criteria: Normal Fasting < 100 mg/dL | Impaired Fasting 100–125 mg/dL | Diabetes >= 126 mg/dL. 2-hr Post-Prandial Normal < 140 mg/dL | Impaired 140–199 mg/dL | Diabetes >= 200 mg/dL.';
+        }
+        if (k.includes('LFT') || k.includes('LIVER')) {
+          return 'Clinical Note: Predominant SGOT/SGPT elevation indicates hepatocellular injury, whereas elevated Alkaline Phosphatase and Direct Bilirubin suggest cholestasis. Correlate with viral markers, medication history, and USG abdomen.';
+        }
+        if (k.includes('KFT') || k.includes('RFT') || k.includes('RENAL') || k.includes('KIDNEY') || k.includes('CREATININE')) {
+          return 'Clinical Note: Serum Creatinine and Urea vary with hydration, muscle mass, and protein intake. Persistent elevation warrants eGFR calculation and urine microalbumin/routine evaluation.';
+        }
+        if (k.includes('CBC') || k.includes('HEMOGRAM') || k.includes('HAEMOGRAM')) {
+          return 'Clinical Note: Automated hematology indices should be correlated with peripheral blood smear morphology in cases of anemia, leukocytosis/leukopenia, or thrombocytopenia (< 1.5 Lakh/uL).';
+        }
+        if (k.includes('DENGUE') || k.includes('NS1')) {
+          return 'Clinical Note: NS1 Antigen is most sensitive during Days 1–5 of fever; IgM appears from Day 4–5 onward; IgG indicates secondary/past infection. Serial platelet & PCV monitoring is advised.';
+        }
+        if (k.includes('WIDAL') || k.includes('TYPHOID')) {
+          return 'Clinical Note: Single Widal titre >= 1:160 for O/H antigens is suggestive in endemic areas, but a 4-fold rise in paired sera (7–10 days apart) or Blood Culture confirms Enteric Fever.';
+        }
+        if (k.includes('CULTURE') || k.includes('SENSITIVITY') || k.includes('MICROBIOLOGY')) {
+          return 'CLSI Antibiogram Key: S (Sensitive) = likely therapeutic success at standard dosage | I (Intermediate) = effective at higher exposure/site concentration | R (Resistant) = avoid empirical use. Correlate with site of infection.';
+        }
+        if (k.includes('SEMEN')) {
+          return 'WHO 6th Edition Reference Lower Limits: Volume >= 1.4 mL, Concentration >= 16 Million/mL, Total Motility >= 42%, Progressive Motility >= 30%, Normal Morphology >= 4%. Repeat after 2–4 weeks if abnormal.';
+        }
+        if (k.includes('HISTO') || k.includes('BIOPSY') || k.includes('FNAC')) {
+          return 'Histopathology Note: Microscopic impression represents the submitted specimen only and must be correlated with clinical findings, imaging, and operative notes. Blocks/slides archived per NABL retention guidelines.';
+        }
+        if (k.includes('URINE')) {
+          return 'Clinical Note: Presence of > 5 Pus Cells/HPF, Nitrites, or Leukocyte Esterase suggests Urinary Tract Infection; Urine Culture & Sensitivity is advised prior to starting antibiotics.';
+        }
+        if (k.includes('VIT') && (k.includes('D') || k.includes('25-OH'))) {
+          return 'Vitamin D (25-OH) Reference: Deficient < 20 ng/mL | Insufficient 20–29 ng/mL | Sufficient 30–100 ng/mL | Potential Toxicity > 100 ng/mL.';
+        }
+        return '';
+      }
+
+      function getEffectiveFootnoteWeb(test) {
+        if (!test) return '';
+        if (typeof test.clinicalFootnote === 'string') return test.clinicalFootnote.trim();
+        return getDefaultClinicalFootnoteWeb(test);
       }
 
       function saveState() {
@@ -1112,6 +1209,7 @@
         }
       }
       syncRegDefaults();
+      ui.includeFootnotes = activeLab().settings.includeFootnotes !== false;
 
       const STATUS_FLOW = ['Registered', 'Sample Collected', 'In-Process', 'Report Ready', 'Delivered'];
 
@@ -1309,14 +1407,19 @@
       }
 
       function buildHomeVisitWhatsAppUrl(lab, order) {
-        const phone = (order.mobile || '').replace(/\D/g, '');
-        const phleb = order.phlebotomist || 'our Phlebotomist';
-        const slot = order.homeSlot || 'Scheduled Slot';
-        const text = `*${lab.settings.labName} — Home Sample Collection*\n` +
-          `Patient: ${fullPatientName(order)}\nSample ID: ${order.sampleId}\n` +
-          `Phlebotomist: ${phleb}\nSlot: ${slot}\nStatus: ${order.homeStatus || 'Scheduled'}\n` +
-          (order.homeAddress ? `Address: ${order.homeAddress}\n` : '') +
-          `For assistance call: ${lab.settings.phone}`;
+        const phone = normalizeWaPhoneWeb(order.mobile);
+        const tpl = (lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.homeVisit) || WA_TEMPLATE_PRESETS_WEB.en.homeVisit;
+        const text = renderWaTemplateWeb(tpl, {
+          labName: lab.settings.labName,
+          patientName: fullPatientName(order),
+          sampleId: order.sampleId,
+          branch: order.branch,
+          phlebotomist: order.phlebotomist || 'Assigned Phlebotomist',
+          slot: order.homeSlot || 'Scheduled Slot',
+          status: order.homeStatus || 'Scheduled',
+          addressLine: order.homeAddress ? `Address: ${order.homeAddress}\n` : '',
+          phone: lab.settings.phone || ''
+        });
         return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
       }
 
@@ -1387,19 +1490,21 @@
           return t ? t.name : id;
         }).join(', ');
         const due = Math.max(0, (order.netPayable || 0) - (order.amountPaid || 0));
-        const text = [
-          `*${lab.settings.labName}*`,
-          `Branch: ${order.branch}`,
-          `Sample ID: *${order.sampleId}*`,
-          `Patient: ${order.patientName} (${order.age}Y/${order.gender})`,
-          `Tests: ${testsList}`,
-          `Net Bill: ${formatCurrency(order.netPayable)} | Paid: ${formatCurrency(order.amountPaid)} | Due: ${formatCurrency(due)}`,
-          `Date: ${formatDateTime(order.createdAt)}`,
-          `Thank you!`
-        ].join('\n');
-        const num = String(order.mobile || '').replace(/\D/g, '');
-        const phone = num.length === 10 ? '91' + num : num;
-        return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+        const tpl = (lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.receipt) || WA_TEMPLATE_PRESETS_WEB.en.receipt;
+        const text = renderWaTemplateWeb(tpl, {
+          labName: lab.settings.labName,
+          branch: order.branch,
+          sampleId: order.sampleId,
+          patientName: fullPatientName(order),
+          ageSex: `${order.age}Y/${order.gender}`,
+          tests: testsList,
+          netBill: formatCurrency(order.netPayable),
+          paid: formatCurrency(order.amountPaid),
+          due: formatCurrency(due),
+          date: formatDateTime(order.createdAt),
+          phone: lab.settings.phone || ''
+        });
+        return `https://wa.me/${normalizeWaPhoneWeb(order.mobile)}?text=${encodeURIComponent(text)}`;
       }
 
       function buildWhatsAppReportUrl(lab, order) {
@@ -1416,22 +1521,38 @@
             }
           });
         });
+        const isHi = lab.settings.whatsappLang === 'hi';
         const summary = abnormalLines.length
-          ? `Key Highlighted Findings:\n${abnormalLines.join('\n')}`
-          : 'All tested parameters are within normal reference intervals.';
-        const text = [
-          `*${lab.settings.labName} — Lab Report Ready*`,
-          `Patient: *${order.patientName}* (${order.age}Y/${order.gender})`,
-          `Sample ID: *${order.sampleId}* (${order.branch})`,
-          `Ref. By: ${order.doctorName}`,
-          '',
+          ? `${isHi ? 'प्रमुख असामान्य निष्कर्ष:' : 'Key Highlighted Findings:'}\n${abnormalLines.join('\n')}`
+          : (isHi ? 'सभी जांचे गए मान सामान्य संदर्भ सीमा के भीतर हैं।' : 'All tested parameters are within normal reference intervals.');
+        const tpl = (lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.report) || WA_TEMPLATE_PRESETS_WEB.en.report;
+        const text = renderWaTemplateWeb(tpl, {
+          labName: lab.settings.labName,
+          patientName: fullPatientName(order),
+          ageSex: `${order.age}Y/${order.gender}`,
+          sampleId: order.sampleId,
+          branch: order.branch,
+          doctor: order.doctorName || 'Self',
           summary,
-          '',
-          'Please find your detailed A4 PDF/printed report attached or collect at reception.'
-        ].join('\n');
-        const num = String(order.mobile || '').replace(/\D/g, '');
-        const phone = num.length === 10 ? '91' + num : num;
-        return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+          phone: lab.settings.phone || ''
+        });
+        return `https://wa.me/${normalizeWaPhoneWeb(order.mobile)}?text=${encodeURIComponent(text)}`;
+      }
+
+      function buildWhatsAppDueReminderUrl(lab, order) {
+        const due = Math.max(0, (order.netPayable || 0) - (order.amountPaid || 0));
+        const tpl = (lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.dueReminder) || WA_TEMPLATE_PRESETS_WEB.en.dueReminder;
+        const text = renderWaTemplateWeb(tpl, {
+          labName: lab.settings.labName,
+          patientName: fullPatientName(order),
+          sampleId: order.sampleId,
+          branch: order.branch,
+          netBill: formatCurrency(order.netPayable),
+          paid: formatCurrency(order.amountPaid),
+          due: formatCurrency(due),
+          phone: lab.settings.phone || ''
+        });
+        return `https://wa.me/${normalizeWaPhoneWeb(order.mobile)}?text=${encodeURIComponent(text)}`;
       }
 
       function isCultureTestWeb(test) {
@@ -1505,16 +1626,27 @@
       }
 
       function buildWhatsAppRecollectionUrl(lab, order, reason) {
-        const text = [
-          `*${lab.settings.labName} — Sample Recollection Request*`,
-          `Dear ${fullPatientName(order)},`,
-          `Your sample (*${order.sampleId}*) requires a fresh recollection due to: *${reason}*.`,
-          `Please visit *${order.branch}* (or reply for free Home Recollection) so we can deliver an accurate report promptly.`,
-          `Contact: ${lab.settings.phone}`
-        ].join('\n');
-        const num = String(order.mobile || '').replace(/\D/g, '');
-        const phone = num.length === 10 ? '91' + num : num;
-        return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+        const tpl = (lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.recollection) || WA_TEMPLATE_PRESETS_WEB.en.recollection;
+        const text = renderWaTemplateWeb(tpl, {
+          labName: lab.settings.labName,
+          patientName: fullPatientName(order),
+          sampleId: order.sampleId,
+          branch: order.branch,
+          reason: reason || 'Sample Quality Issue',
+          phone: lab.settings.phone || ''
+        });
+        return `https://wa.me/${normalizeWaPhoneWeb(order.mobile)}?text=${encodeURIComponent(text)}`;
+      }
+
+      function renderClinicalFootnoteHtml(test) {
+        const note = getEffectiveFootnoteWeb(test);
+        if (!note) return '';
+        return `
+          <div class="mt-2 rounded-md bg-slate-50 border border-slate-200 border-l-4 border-l-brand-600 px-2.5 py-2 text-[10.5px] leading-relaxed text-slate-700">
+            <span class="font-bold uppercase tracking-wider text-brand-800 block mb-0.5 text-[9.5px]">Clinical Interpretation &amp; Reference Guide</span>
+            ${escapeHtml(note)}
+          </div>
+        `;
       }
 
       function renderTestReportSectionHtml(test, entry, gender) {
@@ -2094,6 +2226,7 @@
                         <td class="px-4 py-3 text-rose-600 font-bold">${formatCurrency(due)}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
                           <button data-open-due="${o.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Collect Due</button>
+                          <a href="${buildWhatsAppDueReminderUrl(lab, o)}" target="_blank" rel="noopener" class="inline-block px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">WhatsApp Due</a>
                           <button data-print-bill="${o.id}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium hover:bg-slate-50">Receipt</button>
                         </td>
                       </tr>
@@ -2779,7 +2912,8 @@
                         <td class="px-3 py-2.5">
                           <input data-edit-price="${t.id}" type="number" min="0" value="${t.price}" class="w-24 border border-slate-300 rounded px-2 py-1 text-sm" />
                         </td>
-                        <td class="px-3 py-2.5 text-right">
+                        <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
+                          <button data-edit-footnote="${t.id}" class="text-xs px-2 py-1 rounded ${getEffectiveFootnoteWeb(t) ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} font-medium" title="Edit Clinical Report Footnote">Footnote${getEffectiveFootnoteWeb(t) ? ' ✓' : ''}</button>
                           <button data-del-test="${t.id}" class="text-xs px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600">Delete</button>
                         </td>
                       </tr>
@@ -2946,6 +3080,47 @@
               <div class="pt-4 border-t border-slate-200 flex flex-wrap gap-2.5">
                 <button id="btn-load-demo" class="px-4 py-2 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-sm font-medium">Load Demo Data into Current Lab</button>
               </div>
+            </div>
+
+            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="font-semibold text-slate-900">WhatsApp Message Templates (Hindi / English)</h2>
+                  <p class="text-xs text-slate-500">Customize automated WhatsApp messages for Billing Receipt, Report Ready, Sample Recollection, Due Reminder, and Home Collection.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button type="button" data-wa-lang-preset="en" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${lab.settings.whatsappLang !== 'hi' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">English Preset</button>
+                  <button type="button" data-wa-lang-preset="hi" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${lab.settings.whatsappLang === 'hi' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">हिंदी (Hindi) Preset</button>
+                </div>
+              </div>
+              <div class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-600 font-mono">
+                Dynamic placeholders: {labName} {patientName} {ageSex} {sampleId} {branch} {doctor} {tests} {netBill} {paid} {due} {summary} {reason} {phlebotomist} {slot} {status} {phone}
+              </div>
+              <form id="form-wa-templates" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">1. Billing Receipt Template</label>
+                  <textarea name="receipt" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]">${escapeHtml((lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.receipt) || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">2. Report Ready Template</label>
+                  <textarea name="report" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]">${escapeHtml((lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.report) || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">3. Sample Recollection Alert</label>
+                  <textarea name="recollection" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]">${escapeHtml((lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.recollection) || '')}</textarea>
+                </div>
+                <div>
+                  <label class="block font-semibold text-slate-700 mb-1">4. Balance Due Reminder</label>
+                  <textarea name="dueReminder" rows="4" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]">${escapeHtml((lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.dueReminder) || '')}</textarea>
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block font-semibold text-slate-700 mb-1">5. Home Collection &amp; Fasting Instructions</label>
+                  <textarea name="homeVisit" rows="3" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]">${escapeHtml((lab.settings.whatsappTemplates && lab.settings.whatsappTemplates.homeVisit) || '')}</textarea>
+                </div>
+                <div class="md:col-span-2 flex items-center justify-end gap-2">
+                  <button type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save WhatsApp Templates</button>
+                </div>
+              </form>
             </div>
           </div>
         `;
@@ -3518,10 +3693,16 @@
             <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-start justify-center p-4 overflow-y-auto">
               <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 my-4">
                 <div class="no-print flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
-                  <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
-                    <input id="toggle-letterhead" type="checkbox" ${ui.includeLetterhead ? 'checked' : ''} class="accent-brand-600" />
-                    Include Lab Letterhead Header / Footer
-                  </label>
+                  <div class="flex flex-wrap items-center gap-4">
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                      <input id="toggle-letterhead" type="checkbox" ${ui.includeLetterhead ? 'checked' : ''} class="accent-brand-600" />
+                      Lab Letterhead
+                    </label>
+                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                      <input id="toggle-footnotes" type="checkbox" ${ui.includeFootnotes ? 'checked' : ''} class="accent-brand-600" />
+                      Clinical Footnotes
+                    </label>
+                  </div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <button id="btn-copy-summary" data-copy-type="report" data-copy-order="${o.id}" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Copy Text</button>
                     <a href="${buildWhatsAppReportUrl(lab, o)}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Share on WhatsApp</a>
@@ -3575,6 +3756,7 @@
                           </div>
                           ${renderTestReportSectionHtml(test, entry, o.gender)}
                           ${entry.notes ? `<p class="text-xs text-slate-600 italic mt-1.5 px-2">Clinical Note: ${escapeHtml(entry.notes)}</p>` : ''}
+                          ${ui.includeFootnotes ? renderClinicalFootnoteHtml(test) : ''}
                         </div>
                       `;
                     }).join('')}
@@ -3703,7 +3885,11 @@
                     <h3 class="font-bold text-slate-900">Batch A4 Print Queue (${readyList.length} Ready Report${readyList.length === 1 ? '' : 's'})</h3>
                     <p class="text-xs text-slate-500">Each report prints on a clean separate A4 sheet</p>
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-3">
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input id="toggle-footnotes" type="checkbox" ${ui.includeFootnotes ? 'checked' : ''} class="accent-brand-600" />
+                      Clinical Footnotes
+                    </label>
                     <button id="btn-do-print" class="px-4 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold">Print All (${readyList.length})</button>
                     <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold">Close</button>
                   </div>
@@ -3732,6 +3918,7 @@
                           <div class="mb-3">
                             <div class="font-bold text-xs uppercase bg-slate-100 px-2.5 py-1 border-l-4 border-brand-600 mb-1">${escapeHtml(test.name)}</div>
                             ${renderTestReportSectionHtml(test, entry, o.gender)}
+                            ${ui.includeFootnotes ? renderClinicalFootnoteHtml(test) : ''}
                           </div>
                         `;
                       }).join('')}
@@ -3848,6 +4035,36 @@
                     <input name="note" type="text" placeholder="e.g. EDTA vial clotted, redraw 2ml lavender tube" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs" />
                   </div>
                   <button type="submit" class="w-full py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">Confirm Sample Rejection & Log Recollection</button>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'edit-footnote') {
+          const t = lab.tests.find(x => x.id === ui.modal.testId);
+          if (!t) return '';
+          const currentNote = getEffectiveFootnoteWeb(t);
+          const stdNote = getDefaultClinicalFootnoteWeb(t);
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 class="font-bold text-slate-900">Clinical Report Footnote</h3>
+                    <p class="text-xs text-slate-500">${escapeHtml(t.code)} — ${escapeHtml(t.name)}</p>
+                  </div>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+                <form id="form-save-footnote" data-test-id="${t.id}" class="space-y-3 text-sm">
+                  <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-semibold text-slate-700">Printed below this test on A4 reports (leave blank to hide)</label>
+                    ${stdNote ? `<button type="button" id="btn-load-std-footnote" data-std-note="${escapeHtml(stdNote)}" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold">Load Standard Note</button>` : ''}
+                  </div>
+                  <textarea id="footnote-textarea" name="footnote" rows="5" placeholder="Enter NABL / ADA / clinical interpretation guidance..." class="w-full border border-slate-300 rounded-lg p-3 text-xs">${escapeHtml(currentNote)}</textarea>
+                  <div class="flex justify-end gap-2">
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Save Clinical Footnote</button>
+                  </div>
                 </form>
               </div>
             </div>
@@ -4506,6 +4723,70 @@
         if (btnCloseModal) btnCloseModal.addEventListener('click', () => { ui.modal = null; render(); });
         const toggleLh = document.getElementById('toggle-letterhead');
         if (toggleLh) toggleLh.addEventListener('change', e => { ui.includeLetterhead = e.target.checked; render(); });
+        const toggleFn = document.getElementById('toggle-footnotes');
+        if (toggleFn) toggleFn.addEventListener('change', e => {
+          ui.includeFootnotes = e.target.checked;
+          const lab = activeLab();
+          lab.settings.includeFootnotes = ui.includeFootnotes;
+          saveState();
+          render();
+        });
+        document.querySelectorAll('[data-edit-footnote]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.modal = { type: 'edit-footnote', testId: btn.getAttribute('data-edit-footnote') };
+            render();
+          });
+        });
+        const btnLoadStdFn = document.getElementById('btn-load-std-footnote');
+        if (btnLoadStdFn) {
+          btnLoadStdFn.addEventListener('click', () => {
+            const ta = document.getElementById('footnote-textarea');
+            if (ta) ta.value = btnLoadStdFn.getAttribute('data-std-note') || '';
+          });
+        }
+        const formSaveFn = document.getElementById('form-save-footnote');
+        if (formSaveFn) {
+          formSaveFn.addEventListener('submit', e => {
+            e.preventDefault();
+            const lab = activeLab();
+            const tid = formSaveFn.getAttribute('data-test-id');
+            const test = lab.tests.find(x => x.id === tid);
+            if (test) {
+              test.clinicalFootnote = String(new FormData(formSaveFn).get('footnote') || '').trim();
+              saveState();
+            }
+            ui.modal = null;
+            render();
+          });
+        }
+        document.querySelectorAll('[data-wa-lang-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const lang = btn.getAttribute('data-wa-lang-preset') === 'hi' ? 'hi' : 'en';
+            const lab = activeLab();
+            lab.settings.whatsappLang = lang;
+            lab.settings.whatsappTemplates = Object.assign({}, WA_TEMPLATE_PRESETS_WEB[lang]);
+            saveState();
+            render();
+          });
+        });
+        const formWaTpl = document.getElementById('form-wa-templates');
+        if (formWaTpl) {
+          formWaTpl.addEventListener('submit', e => {
+            e.preventDefault();
+            const fd = new FormData(formWaTpl);
+            const lab = activeLab();
+            lab.settings.whatsappTemplates = {
+              receipt: String(fd.get('receipt') || '').trim() || WA_TEMPLATE_PRESETS_WEB.en.receipt,
+              report: String(fd.get('report') || '').trim() || WA_TEMPLATE_PRESETS_WEB.en.report,
+              recollection: String(fd.get('recollection') || '').trim() || WA_TEMPLATE_PRESETS_WEB.en.recollection,
+              dueReminder: String(fd.get('dueReminder') || '').trim() || WA_TEMPLATE_PRESETS_WEB.en.dueReminder,
+              homeVisit: String(fd.get('homeVisit') || '').trim() || WA_TEMPLATE_PRESETS_WEB.en.homeVisit
+            };
+            saveState();
+            render();
+            alert('WhatsApp templates saved!');
+          });
+        }
 
         // Admin Panel bindings
         const formUnlock = document.getElementById('form-unlock-admin');

@@ -19,33 +19,28 @@ object PrintAndShareHelper {
     private var activeWebView: WebView? = null
 
     fun openWhatsAppReceipt(context: Context, order: LabOrder, settings: LabSettings) {
+        val tpl = ClinicalTemplatesStore.loadWhatsAppTemplates(context).receipt
         val testsList = order.selectedTests.joinToString("\n") { "• ${it.name} — ₹${it.price.toInt()}" }
-        val statusText = if (order.balanceDue <= 0.0) "PAID" else "PARTIAL (Due: ₹${order.balanceDue.toInt()})"
-        val msg = buildString {
-            appendLine("*${settings.labName}*")
-            appendLine("${settings.address}")
-            appendLine("Ph: ${settings.phone}")
-            appendLine("-------------------------")
-            appendLine("*BILLING RECEIPT*")
-            appendLine("Sample ID: *${order.sampleId}*")
-            appendLine("Patient: ${order.patientName} (${order.patientAge}Y / ${order.patientGender.label})")
-            appendLine("Ref. By: ${order.doctorName}")
-            appendLine("Date: ${formatDateTime(order.createdAt)}")
-            appendLine("")
-            appendLine("*Tests Booked:*")
-            appendLine(testsList)
-            appendLine("")
-            appendLine("Subtotal: ₹${order.subtotal.toInt()}")
-            if (order.discountValue > 0) {
-                val discStr = if (order.discountType == DiscountType.PERCENT) "${order.discountValue.toInt()}%" else "₹${order.discountValue.toInt()}"
-                appendLine("Discount: $discStr")
-            }
-            appendLine("Net Payable: *₹${order.netPayable.toInt()}*")
-            appendLine("Paid (${order.paymentMode.label}): ₹${order.amountPaid.toInt()}")
-            appendLine("Payment Status: *$statusText*")
-            appendLine("-------------------------")
-            appendLine("Thank you for choosing ${settings.labName}!")
-        }
+        val msg = ClinicalTemplatesStore.renderTemplate(
+            tpl,
+            mapOf(
+                "labName" to settings.labName,
+                "address" to settings.address,
+                "phone" to settings.phone,
+                "regNo" to settings.registrationNo,
+                "branch" to order.collectionCenter,
+                "sampleId" to order.sampleId,
+                "patientName" to order.patientName,
+                "ageGender" to "${order.patientAge}Y / ${order.patientGender.label}",
+                "doctorName" to order.doctorName,
+                "date" to formatDateTime(order.createdAt),
+                "tests" to testsList,
+                "netBill" to order.netPayable.toInt().toString(),
+                "paid" to order.amountPaid.toInt().toString(),
+                "due" to order.balanceDue.toInt().toString(),
+                "paymentMode" to order.paymentMode.label
+            )
+        )
         launchWhatsApp(context, order.patientMobile, msg)
     }
 
@@ -56,6 +51,7 @@ object PrintAndShareHelper {
         resolvedTests: List<TestDefinition>,
         resultsMap: Map<String, TestResultRecord>
     ) {
+        val config = ClinicalTemplatesStore.loadWhatsAppTemplates(context)
         val abnormalHighlights = mutableListOf<String>()
         resolvedTests.forEach { test ->
             val res = resultsMap[test.id] ?: return@forEach
@@ -69,28 +65,29 @@ object PrintAndShareHelper {
                 }
             }
         }
-
-        val msg = buildString {
-            appendLine("*${settings.labName}*")
-            appendLine("Reg No: ${settings.registrationNo}")
-            appendLine("-------------------------")
-            appendLine("*PATHOLOGY LAB REPORT READY*")
-            appendLine("Patient: *${order.patientName}* (${order.patientAge}Y / ${order.patientGender.label})")
-            appendLine("Sample ID: *${order.sampleId}*")
-            appendLine("Ref. By: ${order.doctorName}")
-            appendLine("Tests: ${order.selectedTests.joinToString(", ") { it.code }}")
-            if (abnormalHighlights.isNotEmpty()) {
-                appendLine("")
-                appendLine("*Flagged Parameters:*")
-                abnormalHighlights.take(6).forEach { appendLine(it) }
-            } else {
-                appendLine("")
-                appendLine("All entered parameters are within reference intervals.")
-            }
-            appendLine("")
-            appendLine("Please save/print your official A4 PDF report attached or collect the signed copy from ${order.collectionCenter}.")
-            appendLine("Lab Contact: ${settings.phone}")
+        val summaryText = if (abnormalHighlights.isNotEmpty()) {
+            val header = if (config.language == WhatsAppLanguage.HINDI) "*प्रमुख हाइलाइट किए गए पैरामीटर:*" else "*Flagged Parameters:*"
+            header + "\n" + abnormalHighlights.take(6).joinToString("\n")
+        } else {
+            if (config.language == WhatsAppLanguage.HINDI) "सभी जांचे गए पैरामीटर सामान्य सीमा (Normal Range) में हैं।"
+            else "All entered parameters are within normal reference intervals."
         }
+        val msg = ClinicalTemplatesStore.renderTemplate(
+            config.report,
+            mapOf(
+                "labName" to settings.labName,
+                "address" to settings.address,
+                "phone" to settings.phone,
+                "regNo" to settings.registrationNo,
+                "branch" to order.collectionCenter,
+                "sampleId" to order.sampleId,
+                "patientName" to order.patientName,
+                "ageGender" to "${order.patientAge}Y / ${order.patientGender.label}",
+                "doctorName" to order.doctorName,
+                "tests" to order.selectedTests.joinToString(", ") { it.code },
+                "summary" to summaryText
+            )
+        )
         launchWhatsApp(context, order.patientMobile, msg)
     }
 
@@ -100,17 +97,41 @@ object PrintAndShareHelper {
         reason: String,
         settings: LabSettings
     ) {
-        val msg = buildString {
-            appendLine("*${settings.labName}*")
-            appendLine("-------------------------")
-            appendLine("*SAMPLE RECOLLECTION REQUEST*")
-            appendLine("Dear *${order.patientName}*,")
-            appendLine("Your sample (*${order.sampleId}*) could not be processed accurately due to: *$reason*.")
-            appendLine("")
-            appendLine("To ensure 100% accurate pathology results, we kindly request a *FREE fresh sample recollection* at ${order.collectionCenter} (or reply to schedule a free home visit).")
-            appendLine("Tests: ${order.selectedTests.joinToString(", ") { it.code }}")
-            appendLine("Contact: ${settings.phone}")
-        }
+        val tpl = ClinicalTemplatesStore.loadWhatsAppTemplates(context).recollection
+        val msg = ClinicalTemplatesStore.renderTemplate(
+            tpl,
+            mapOf(
+                "labName" to settings.labName,
+                "phone" to settings.phone,
+                "branch" to order.collectionCenter,
+                "sampleId" to order.sampleId,
+                "patientName" to order.patientName,
+                "reason" to reason,
+                "tests" to order.selectedTests.joinToString(", ") { it.code }
+            )
+        )
+        launchWhatsApp(context, order.patientMobile, msg)
+    }
+
+    fun openWhatsAppDueReminder(
+        context: Context,
+        order: LabOrder,
+        settings: LabSettings
+    ) {
+        val tpl = ClinicalTemplatesStore.loadWhatsAppTemplates(context).dueReminder
+        val msg = ClinicalTemplatesStore.renderTemplate(
+            tpl,
+            mapOf(
+                "labName" to settings.labName,
+                "phone" to settings.phone,
+                "branch" to order.collectionCenter,
+                "sampleId" to order.sampleId,
+                "patientName" to order.patientName,
+                "netBill" to order.netPayable.toInt().toString(),
+                "paid" to order.amountPaid.toInt().toString(),
+                "due" to order.balanceDue.toInt().toString()
+            )
+        )
         launchWhatsApp(context, order.patientMobile, msg)
     }
 
@@ -215,7 +236,8 @@ object PrintAndShareHelper {
         settings: LabSettings,
         resolvedTests: List<TestDefinition>,
         resultsMap: Map<String, TestResultRecord>,
-        includeLetterhead: Boolean
+        includeLetterhead: Boolean,
+        includeClinicalFootnotes: Boolean = true
     ) {
         val collectedTime = order.statusTimestamps[SampleStatus.SAMPLE_COLLECTED.name] ?: order.createdAt
         val reportedTime = order.statusTimestamps[SampleStatus.REPORT_READY.name] ?: System.currentTimeMillis()
@@ -250,6 +272,10 @@ object PrintAndShareHelper {
             val result = resultsMap[test.id]
             val notesHtml = if (!result?.notes.isNullOrBlank()) {
                 "<div class='notes'><strong>Clinical Note / Interpretation:</strong> ${escapeHtml(result!!.notes)}</div>"
+            } else ""
+            val footnoteText = if (includeClinicalFootnotes) ClinicalTemplatesStore.getFootnoteForTest(context, test) else ""
+            val footnoteHtml = if (footnoteText.isNotBlank()) {
+                "<div class='footnote'><strong>Clinical Interpretation &amp; Reference Guide:</strong> ${escapeHtml(footnoteText).replace("\n", "<br/>")}</div>"
             } else ""
 
             if (ClinicalInsightsHelper.isCultureTest(test)) {
@@ -289,6 +315,7 @@ object PrintAndShareHelper {
                     <table><tbody>$generalRows</tbody></table>
                     $abxHtml
                     $notesHtml
+                    $footnoteHtml
                 </div>
                 """.trimIndent()
             } else if (ClinicalInsightsHelper.isDescriptiveTest(test)) {
@@ -307,6 +334,7 @@ object PrintAndShareHelper {
                     <div class="test-header">${escapeHtml(test.name)} <span style="font-weight:normal;font-size:11px;color:#475569;">(DEPT: ${escapeHtml(test.category)})</span></div>
                     $sections
                     $notesHtml
+                    $footnoteHtml
                 </div>
                 """.trimIndent()
             } else {
@@ -346,6 +374,7 @@ object PrintAndShareHelper {
                         <tbody>$rows</tbody>
                     </table>
                     $notesHtml
+                    $footnoteHtml
                 </div>
                 """.trimIndent()
             }
@@ -389,6 +418,7 @@ object PrintAndShareHelper {
                 th { text-align:left; background:#F1F5F9; padding:6px 8px; font-size:11px; color:#334155; border-bottom:1px solid #CBD5E1; }
                 td { padding:6px 8px; border-bottom:1px solid #E2E8F0; }
                 .notes { font-size:11px; color:#334155; background:#F8FAFC; padding:5px 8px; border-left:2px solid #94A3B8; margin-top:4px; }
+                .footnote { font-size:10px; line-height:1.45; color:#334155; background:#F0FDFA; border:1px solid #CCFBF1; border-left:3px solid #0B6E7E; padding:6px 8px; border-radius:4px; margin-top:5px; }
                 .sig-row { display:flex; justify-content:space-between; align-items:flex-end; margin-top:26px; padding-top:12px; border-top:1px solid #CBD5E1; page-break-inside: avoid; }
                 .sig-box { text-align:center; width:34%; }
                 .sig-line { border-top:1px solid #334155; margin-top:28px; padding-top:4px; font-weight:bold; font-size:11.5px; }

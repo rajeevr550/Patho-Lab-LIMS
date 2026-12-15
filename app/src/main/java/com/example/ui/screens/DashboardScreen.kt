@@ -427,7 +427,10 @@ fun DashboardScreen(
                     onPrintVialLabels = { onPrintVialLabels(order) },
                     onOpenHistory = { onOpenHistory(order) },
                     onViewReport = { onOpenReport(order) },
-                    onPayDue = { dueCollectionOrder = order }
+                    onPayDue = { dueCollectionOrder = order },
+                    onWhatsAppDue = {
+                        PrintAndShareHelper.openWhatsAppDueReminder(context, order, settings)
+                    }
                 )
             }
         }
@@ -460,7 +463,8 @@ private fun OrderQuickCard(
     onPrintVialLabels: () -> Unit,
     onOpenHistory: () -> Unit,
     onViewReport: () -> Unit,
-    onPayDue: () -> Unit
+    onPayDue: () -> Unit,
+    onWhatsAppDue: () -> Unit = {}
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -667,6 +671,17 @@ private fun OrderQuickCard(
                     Icon(Icons.Default.ShowChart, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Trends", style = MaterialTheme.typography.labelMedium)
+                }
+                if (order.balanceDue > 0) {
+                    OutlinedButton(
+                        onClick = onWhatsAppDue,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("whatsapp_due_btn_${order.sampleId}")
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp), tint = FlagNormalGreen)
+                        Spacer(Modifier.width(4.dp))
+                        Text("WhatsApp Due", style = MaterialTheme.typography.labelMedium, color = FlagNormalGreen)
+                    }
                 }
                 Button(
                     onClick = onViewReport,

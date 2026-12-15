@@ -18,10 +18,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.ui.Alignment
+import com.example.model.ClinicalTemplatesStore
 import com.example.model.LabSettings
 import com.example.model.StaffRole
+import com.example.model.WhatsAppLanguage
+import com.example.model.WhatsAppTemplateType
+import com.example.model.WhatsAppTemplatesConfig
+import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.EmeraldOnTertiaryContainer
 import com.example.ui.theme.FlagHighRed
 import com.example.ui.theme.TealPrimary
 import kotlinx.coroutines.launch
@@ -59,6 +67,9 @@ fun SettingsBackupScreen(
     var pathologistDegree by remember(settings) { mutableStateOf(settings.pathologistDegree) }
     var technicianName by remember(settings) { mutableStateOf(settings.technicianName) }
     var showClearConfirm by remember { mutableStateOf(false) }
+
+    var waConfig by remember { mutableStateOf(ClinicalTemplatesStore.loadWhatsAppTemplates(context)) }
+    var selectedWaType by remember { mutableStateOf(WhatsAppTemplateType.RECEIPT) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -274,6 +285,110 @@ fun SettingsBackupScreen(
                             Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Save Lab Settings", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
+            // Customizable WhatsApp Templates (Hindi / English)
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "WhatsApp Templates (Hindi / English)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Customize Receipt, Report Ready, Sample Recollection, Due Reminder & Fasting messages in Hindi or English.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        WhatsAppLanguage.entries.forEach { lang ->
+                            val isSelected = waConfig.language == lang
+                            FilledTonalButton(
+                                onClick = {
+                                    waConfig = WhatsAppTemplatesConfig.forLanguage(lang)
+                                    ClinicalTemplatesStore.saveWhatsAppTemplates(context, waConfig)
+                                    Toast.makeText(context, "Loaded ${lang.label} WhatsApp templates", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = if (isSelected) ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = EmeraldContainer,
+                                    contentColor = EmeraldOnTertiaryContainer
+                                ) else ButtonDefaults.filledTonalButtonColors(),
+                                modifier = Modifier.weight(1f).testTag("wa_lang_${lang.code}")
+                            ) {
+                                Text(
+                                    text = if (isSelected) "✓ ${lang.label}" else lang.label,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        WhatsAppTemplateType.entries.forEach { type ->
+                            FilterChip(
+                                selected = selectedWaType == type,
+                                onClick = { selectedWaType = type },
+                                label = { Text(type.label) },
+                                modifier = Modifier.testTag("wa_tpl_tab_${type.key}")
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = waConfig.get(selectedWaType),
+                        onValueChange = { updated ->
+                            waConfig = waConfig.withTemplate(selectedWaType, updated)
+                        },
+                        label = { Text("Template: ${selectedWaType.label}") },
+                        minLines = 5,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth().testTag("wa_template_editor")
+                    )
+
+                    Text(
+                        text = "Variables: {labName}, {patientName}, {sampleId}, {branch}, {tests}, {netBill}, {paid}, {due}, {summary}, {reason}, {phone}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val defVal = WhatsAppTemplatesConfig.defaultTemplate(selectedWaType, waConfig.language)
+                                waConfig = waConfig.withTemplate(selectedWaType, defVal)
+                                ClinicalTemplatesStore.saveWhatsAppTemplates(context, waConfig)
+                                Toast.makeText(context, "Reset ${selectedWaType.label} template", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Reset")
+                        }
+                        Button(
+                            onClick = {
+                                ClinicalTemplatesStore.saveWhatsAppTemplates(context, waConfig)
+                                Toast.makeText(context, "WhatsApp templates saved!", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.weight(1.4f).testTag("wa_templates_save_button")
+                        ) {
+                            Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Save Templates", fontWeight = FontWeight.Bold)
                         }
                     }
                 }

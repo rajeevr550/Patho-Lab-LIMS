@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -311,11 +312,17 @@ private fun TestMasterEditDialog(
     onDismiss: () -> Unit,
     onSave: (TestDefinition) -> Unit
 ) {
+    val context = LocalContext.current
     var code by remember { mutableStateOf(initial?.code ?: "") }
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var category by remember { mutableStateOf(initial?.category ?: "Biochemistry") }
     var priceText by remember { mutableStateOf((initial?.price ?: 300.0).toInt().toString()) }
     var tubeType by remember { mutableStateOf(initial?.tubeType ?: TubeType.SERUM) }
+    var clinicalFootnote by remember(initial) {
+        mutableStateOf(
+            if (initial != null) ClinicalTemplatesStore.getFootnoteForTest(context, initial) else ""
+        )
+    }
     var params by remember {
         mutableStateOf(
             initial?.parameters ?: listOf(
@@ -385,6 +392,28 @@ private fun TestMasterEditDialog(
                         )
                     }
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Clinical Report Footnote", style = MaterialTheme.typography.labelMedium)
+                    TextButton(
+                        onClick = {
+                            val std = ClinicalInterpretationLibrary.defaultFootnoteForTest(code, name, category)
+                            if (std.isNotBlank()) clinicalFootnote = std
+                        }
+                    ) { Text("Load Standard Note") }
+                }
+                OutlinedTextField(
+                    value = clinicalFootnote,
+                    onValueChange = { clinicalFootnote = it },
+                    placeholder = { Text("Auto-printed medical interpretation note below this test on A4 report...") },
+                    minLines = 2,
+                    maxLines = 5,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 if (initial?.isPackage != true) {
                     Row(
@@ -479,6 +508,7 @@ private fun TestMasterEditDialog(
                 onClick = {
                     val price = priceText.toDoubleOrNull() ?: 0.0
                     if (code.isNotBlank() && name.isNotBlank()) {
+                        ClinicalTemplatesStore.saveCustomFootnote(context, code.trim(), clinicalFootnote)
                         onSave(
                             TestDefinition(
                                 id = initial?.id ?: RoomLimsRepository.newId("test"),

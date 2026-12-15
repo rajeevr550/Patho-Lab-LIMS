@@ -42,6 +42,7 @@ fun ReportPreviewScreen(
 
     val context = LocalContext.current
     var includeLetterhead by remember { mutableStateOf(true) }
+    var includeFootnotes by remember { mutableStateOf(ClinicalTemplatesStore.getIncludeFootnotesDefault(context)) }
 
     val resultsMap = remember(existingResults, order.id) {
         existingResults.filter { it.orderId == order.id }.associateBy { it.testId }
@@ -84,7 +85,8 @@ fun ReportPreviewScreen(
                                 settings = settings,
                                 resolvedTests = resolvedTests,
                                 resultsMap = resultsMap,
-                                includeLetterhead = includeLetterhead
+                                includeLetterhead = includeLetterhead,
+                                includeClinicalFootnotes = includeFootnotes
                             )
                         },
                         modifier = Modifier.weight(1f).testTag("report_print_a4_button")
@@ -126,36 +128,65 @@ fun ReportPreviewScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Letterhead Toggle Card
+            // Report Print Options Card (Letterhead + Clinical Interpretation Footnotes)
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.widthIn(max = 700.dp).fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Include Letterhead Header/Footer",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (includeLetterhead) "ON — For WhatsApp / plain A4 paper printing"
-                            else "OFF — Leaves top/bottom margin for pre-printed lab stationery",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Include Letterhead Header/Footer",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (includeLetterhead) "ON — For WhatsApp / plain A4 paper printing"
+                                else "OFF — Leaves top/bottom margin for pre-printed lab stationery",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = includeLetterhead,
+                            onCheckedChange = { includeLetterhead = it },
+                            modifier = Modifier.testTag("report_letterhead_switch")
                         )
                     }
-                    Switch(
-                        checked = includeLetterhead,
-                        onCheckedChange = { includeLetterhead = it },
-                        modifier = Modifier.testTag("report_letterhead_switch")
-                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Include Clinical Interpretation Footnotes",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "Prints ADA / NCEP / WHO / CLSI reference interpretation beneath tests",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = includeFootnotes,
+                            onCheckedChange = {
+                                includeFootnotes = it
+                                ClinicalTemplatesStore.setIncludeFootnotesDefault(context, it)
+                            },
+                            modifier = Modifier.testTag("report_footnotes_switch")
+                        )
+                    }
                 }
             }
 
@@ -540,6 +571,33 @@ fun ReportPreviewScreen(
                                         .background(Color(0xFFF8FAFC))
                                         .padding(8.dp)
                                 )
+                            }
+                            if (includeFootnotes) {
+                                val footnoteText = remember(test.code, test.name, test.category) {
+                                    ClinicalTemplatesStore.getFootnoteForTest(context, test)
+                                }
+                                if (footnoteText.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color(0xFFF0FDFA),
+                                        border = BorderStroke(1.dp, Color(0xFF99F6E4)),
+                                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp)) {
+                                            Text(
+                                                text = "CLINICAL INTERPRETATION & REFERENCE GUIDE",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TealPrimary,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                text = footnoteText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF334155)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
