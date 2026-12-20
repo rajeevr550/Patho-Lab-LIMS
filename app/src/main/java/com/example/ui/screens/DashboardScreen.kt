@@ -64,15 +64,26 @@ fun DashboardScreen(
 ) {
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
+    var selectedStatusFilter by remember { mutableStateOf("ALL") }
     var dueCollectionOrder by remember { mutableStateOf<LabOrder?>(null) }
 
-    val filteredOrders = remember(orders, searchQuery) {
+    val filteredOrders = remember(orders, searchQuery, selectedStatusFilter) {
         val q = searchQuery.trim().lowercase()
-        if (q.isEmpty()) orders
-        else orders.filter {
-            it.patientName.lowercase().contains(q) ||
-                it.patientMobile.contains(q) ||
-                it.sampleId.lowercase().contains(q)
+        orders.filter { order ->
+            val statusOk = when (selectedStatusFilter) {
+                "ALL" -> true
+                "REGISTERED" -> order.status == SampleStatus.REGISTERED
+                "COLLECTED" -> order.status == SampleStatus.SAMPLE_COLLECTED
+                "IN_PROCESS" -> order.status == SampleStatus.IN_PROCESS
+                "READY" -> order.status == SampleStatus.REPORT_READY || order.status == SampleStatus.DELIVERED
+                "DUE" -> order.balanceDue > 0.0
+                else -> true
+            }
+            val qOk = q.isEmpty() ||
+                order.patientName.lowercase().contains(q) ||
+                order.patientMobile.contains(q) ||
+                order.sampleId.lowercase().contains(q)
+            statusOk && qOk
         }
     }
 
@@ -331,6 +342,35 @@ fun DashboardScreen(
                     .fillMaxWidth()
                     .testTag("dashboard_search_input")
             )
+        }
+
+        // Quick Status Filter Pills
+        item {
+            val statusChips = remember(orders) {
+                listOf(
+                    "ALL" to "All (${orders.size})",
+                    "REGISTERED" to "Registered (${orders.count { it.status == SampleStatus.REGISTERED }})",
+                    "COLLECTED" to "Collected (${orders.count { it.status == SampleStatus.SAMPLE_COLLECTED }})",
+                    "IN_PROCESS" to "In-Process (${orders.count { it.status == SampleStatus.IN_PROCESS }})",
+                    "READY" to "Ready (${orders.count { it.status == SampleStatus.REPORT_READY || it.status == SampleStatus.DELIVERED }})",
+                    "DUE" to "Pending Due (${orders.count { it.balanceDue > 0.0 }})"
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                statusChips.forEach { (key, label) ->
+                    FilterChip(
+                        selected = selectedStatusFilter == key,
+                        onClick = { selectedStatusFilter = key },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("dashboard_status_chip_${key.lowercase()}")
+                    )
+                }
+            }
         }
 
         // Recent Orders Header

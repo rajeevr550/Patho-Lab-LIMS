@@ -363,7 +363,7 @@ class LimsViewModel(
     }
 
     fun installClinicalTemplates() {
-        launchSafe("Culture, Semen & Histopathology templates installed") {
+        launchSafe("All 55+ standard pathology tests & health packages synced") {
             val existingIds = tests.value.map { it.id }.toSet()
             com.example.data.DefaultLabCatalog.advancedClinicalTemplates()
                 .filter { it.id !in existingIds }

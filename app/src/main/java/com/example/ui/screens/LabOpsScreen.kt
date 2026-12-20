@@ -145,21 +145,29 @@ private fun TestMasterSection(
     onInstallClinicalTemplates: () -> Unit = {}
 ) {
     var search by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
     var editingTest by remember { mutableStateOf<TestDefinition?>(null) }
     var showTestDialog by remember { mutableStateOf(false) }
     var editingPackage by remember { mutableStateOf<TestDefinition?>(null) }
     var showPackageDialog by remember { mutableStateOf(false) }
 
     val individualTests = remember(tests) { tests.filter { !it.isPackage } }
+    val categories = remember(tests) { listOf("All") + tests.map { it.category }.distinct() }
 
-    val filtered = remember(tests, search) {
+    val filtered = remember(tests, search, selectedCategory) {
         val q = search.trim().lowercase()
-        if (q.isEmpty()) tests
-        else tests.filter { it.name.lowercase().contains(q) || it.code.lowercase().contains(q) }
+        tests.filter { t ->
+            val catOk = selectedCategory == "All" || t.category == selectedCategory
+            val qOk = q.isEmpty() ||
+                t.name.lowercase().contains(q) ||
+                t.code.lowercase().contains(q) ||
+                t.category.lowercase().contains(q)
+            catOk && qOk
+        }
     }
-    val hasAllAdvanced = remember(tests) {
+    val missingCatalogCount = remember(tests) {
         val ids = tests.map { it.id }.toSet()
-        listOf("test_culture_urine", "test_culture_blood", "test_semen", "test_histo").all { it in ids }
+        com.example.data.DefaultLabCatalog.advancedClinicalTemplates().count { it.id !in ids }
     }
 
     LazyColumn(
@@ -175,7 +183,7 @@ private fun TestMasterSection(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Search tests...") },
+                    placeholder = { Text("Search tests (${tests.size} active)...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
@@ -209,7 +217,26 @@ private fun TestMasterSection(
             }
         }
 
-        if (canEdit && !hasAllAdvanced) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                categories.forEach { cat ->
+                    val count = if (cat == "All") tests.size else tests.count { it.category == cat }
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { selectedCategory = cat },
+                        label = { Text("$cat ($count)") },
+                        modifier = Modifier.testTag("ops_cat_chip_${cat.lowercase().replace(" ", "_")}")
+                    )
+                }
+            }
+        }
+
+        if (canEdit && missingCatalogCount > 0) {
             item {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -224,13 +251,13 @@ private fun TestMasterSection(
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text(
-                                "Clinical Report Templates Ready",
+                                "Full 55+ Pathology Catalog Ready ($missingCatalogCount New)",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = TealOnPrimaryContainer
                             )
                             Text(
-                                "Add Urine & Blood Culture (Antibiogram S/I/R), Semen Analysis (WHO), and Biopsy Histopathology.",
+                                "Sync Cardiac, Coagulation, Hormones, Tumor Markers, Serology, Cultures, FNAC/Pap & 5 Health Packages.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TealOnPrimaryContainer
                             )
@@ -239,7 +266,7 @@ private fun TestMasterSection(
                             onClick = onInstallClinicalTemplates,
                             modifier = Modifier.testTag("install_clinical_templates_button")
                         ) {
-                            Text("Install")
+                            Text("Install All")
                         }
                     }
                 }
@@ -433,8 +460,16 @@ private fun HealthPackageBuilderDialog(
                         label = { Text("Full Body") }
                     )
                     AssistChip(
-                        onClick = { applyPreset("PKG_ANC", "Antenatal (ANC) Profile", listOf("cbc", "fbs", "tft", "urine"), 0.20) },
+                        onClick = { applyPreset("PKG_ANC", "Antenatal (ANC) Profile", listOf("cbc", "blood_group", "fbs", "tft", "hbsag", "hiv", "vdrl", "urine"), 0.22) },
                         label = { Text("Antenatal") }
+                    )
+                    AssistChip(
+                        onClick = { applyPreset("PKG_CARDIAC", "Cardiac Care Profile", listOf("cbc", "lipid", "cardiac", "crp", "hba1c", "elec"), 0.22) },
+                        label = { Text("Cardiac Panel") }
+                    )
+                    AssistChip(
+                        onClick = { applyPreset("PKG_ANEMIA", "Anemia Evaluation Profile", listOf("cbc", "retic", "iron", "ferritin", "vit_b12", "folate"), 0.22) },
+                        label = { Text("Anemia Panel") }
                     )
                 }
 

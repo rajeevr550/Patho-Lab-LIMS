@@ -196,32 +196,60 @@ object ClinicalInterpretationLibrary {
         return when {
             key.contains("hba1c") || key.contains("glycated") ->
                 "ADA 2024 Criteria: Normal < 5.7% • Prediabetes 5.7 – 6.4% • Diabetes ≥ 6.5% • Target for most non-pregnant diabetic adults < 7.0%. Reflects average blood glucose over the past 8–12 weeks."
-            key.contains("tft") || key.contains("thyroid") || key.contains("tsh") ->
+            key.contains("tft") || key.contains("ftft") || key.contains("thyroid") || key.contains("tsh") ->
                 "Clinical Interpretation: Primary Hypothyroidism shows elevated TSH with low T3/T4; Subclinical Hypothyroidism shows mildly raised TSH with normal T3/T4; Hyperthyroidism shows suppressed TSH with high T3/T4. Correlate clinically and with thyroid medication timing."
             key.contains("lipid") || key.contains("cholesterol") ->
                 "NCEP ATP III Guidelines: Desirable Total Cholesterol < 200 mg/dL • Optimal LDL < 100 mg/dL • Normal Triglycerides < 150 mg/dL • Protective HDL ≥ 40 mg/dL (M) / ≥ 50 mg/dL (F). 10–12 hrs overnight fasting specimen recommended."
-            key.contains("sugar") || key.contains("glucose") || key.contains("fbs") || key.contains("ppbs") || key.contains("rbs") || key.contains("bs") ->
+            key.contains("ogtt") || key.contains("sugar") || key.contains("glucose") || key.contains("fbs") || key.contains("ppbs") || key.contains("rbs") || key.contains("bs") ->
                 "ADA Glycemic Cutoffs: Fasting Plasma Glucose Normal 70–99 mg/dL • Impaired Fasting 100–125 mg/dL • Diabetes ≥ 126 mg/dL. 2-Hr Post-Prandial Normal < 140 mg/dL • Diabetes ≥ 200 mg/dL."
             key.contains("lft") || key.contains("liver") || key.contains("bilirubin") ->
                 "Hepatobiliary Note: Raised SGOT/SGPT indicates hepatocellular injury; elevated ALP/GGT & Direct Bilirubin suggest cholestatic pattern. Low Serum Albumin or reversed A/G ratio may indicate chronic hepatic or nutritional dysfunction."
+            key.contains("microalb") || key.contains("upcr") || key.contains("acr") ->
+                "KDIGO Albuminuria Categories: Normal to mildly increased < 30 mg/g • Moderately increased (Microalbuminuria) 30–300 mg/g • Severely increased > 300 mg/g. Confirm persistent elevation on 2 of 3 specimens."
             key.contains("kft") || key.contains("rft") || key.contains("kidney") || key.contains("renal") || key.contains("creatinine") ->
                 "Renal Assessment: Serum Creatinine & Blood Urea reflect glomerular filtration and hydration status. Interpret alongside eGFR, clinical history, and serum electrolytes."
-            key.contains("cbc") || key.contains("hemogram") || key.contains("complete blood") ->
+            key.contains("cbc") || key.contains("hemogram") || key.contains("pbs") || key.contains("retic") ->
                 "Hematology Note: Automated cell counter values verified against analyzer flags. Low Hb with low MCV suggests microcytic anemia; raised TLC/Neutrophils may suggest acute infection. Low platelets (< 1.5 Lakh/µL) should be confirmed on peripheral blood smear."
+            key.contains("pt_inr") || key.contains("aptt") || key.contains("prothrombin") ->
+                "Coagulation Note: Therapeutic INR target for most anticoagulation indications (Warfarin) is 2.0–3.0 (2.5–3.5 for mechanical valves). Prolonged PT/APTT without anticoagulant therapy requires hepatic and factor evaluation."
+            key.contains("d_dimer") || key.contains("d-dimer") ->
+                "Thrombosis Screen: D-Dimer < 500 ng/mL FEU has high negative predictive value for ruling out acute DVT/PE in low-to-moderate pretest probability patients. Elevated values are non-specific (infection, trauma, malignancy, pregnancy)."
+            key.contains("cardiac") || key.contains("troponin") || key.contains("bnp") ->
+                "Cardiology Alert: High-sensitivity Troponin-I elevation indicates acute myocardial injury; interpret serial 0h/3h values alongside ECG and chest pain history. NT-proBNP < 125 pg/mL helps exclude heart failure in non-acute settings."
+            key.contains("iron") || key.contains("ferritin") ->
+                "Anemia Workup: Low Ferritin (< 30 ng/mL) and low Transferrin Saturation (< 16%) indicate Iron Deficiency. Normal/high Ferritin with low Serum Iron & low TIBC suggests Anemia of Chronic Inflammation."
+            key.contains("crp") ->
+                "Inflammation Note: hs-CRP < 1.0 mg/L low CV risk • 1.0–3.0 mg/L average risk • > 5–10 mg/L suggests acute infection, tissue injury, or systemic inflammation."
+            key.contains("pancreas") || key.contains("amylase") || key.contains("lipase") ->
+                "Pancreatic Note: Serum Lipase is more specific and remains elevated longer than Amylase; values > 3× Upper Limit of Normal strongly support acute pancreatitis when correlated with abdominal pain/imaging."
             key.contains("dengue") ->
                 "Serology Note: NS1 Antigen is detectable from Day 1–5 of fever; IgM antibodies appear after Day 4–5 (acute infection); IgG indicates past/secondary exposure. Correlate with serial Platelet counts & Hematocrit."
-            key.contains("widal") ->
-                "Microbiology Note: Single raised titre ≥ 1:160 for S. Typhi O/H is suggestive in endemic regions; a 4-fold rise in paired sera (7–10 days apart) or Blood Culture is confirmatory for Enteric Fever."
+            key.contains("widal") || key.contains("typhidot") ->
+                "Microbiology Note: Single raised Widal titre ≥ 1:160 for S. Typhi O/H or positive Typhidot IgM is suggestive of acute enteric fever in endemic regions; confirm with Blood Culture."
+            key.contains("hiv") || key.contains("hbsag") || key.contains("hcv") || key.contains("vdrl") ->
+                "Viral Screening Note: Screening assays must be interpreted per NACO/CDC algorithms. Reactive results require confirmation via supplementary Assay / Viral Load (NAT/PCR) before clinical diagnosis."
+            key.contains("torch") ->
+                "Antenatal Serology Note: IgG positivity with negative IgM usually indicates past exposure/immunity; IgM positivity requires IgG Avidity testing and clinical correlation to distinguish acute primary infection."
+            key.contains("psa") || key.contains("ca125") || key.contains("cea") || key.contains("afp") || key.contains("tumor") ->
+                "Oncology Marker Note: Serum tumor markers must be interpreted in conjunction with clinical examination, imaging, and histopathology; benign inflammatory conditions can cause mild elevations."
+            key.contains("vit_b12") || key.contains("b12") || key.contains("folate") ->
+                "Micronutrient Note: Vitamin B12 < 200 pg/mL indicates deficiency (megaloblastic anemia / neuropathy risk); borderline values (200–300 pg/mL) may warrant homocysteine/MMA correlation."
+            key.contains("vitamin d") || key.contains("vit_d") || key.contains("25-oh") ->
+                "Vitamin D Status: Deficient < 20 ng/mL • Insufficient 20–29 ng/mL • Sufficient 30–100 ng/mL • Toxicity > 100 ng/mL."
+            key.contains("amh") || key.contains("beta_hcg") || key.contains("prolactin") || key.contains("fsh") ->
+                "Endocrine Note: Interpret reproductive hormones with menstrual cycle day (follicular/ovulatory/luteal), gestational age, and stress/medication history."
             key.contains("culture") || key.contains("c/s") || key.contains("microbiology") ->
                 "CLSI Antibiogram Note: S = Sensitive (effective at standard dosage), I = Intermediate (dose-dependent), R = Resistant. Antibiotic choice must be correlated with patient allergies, clinical site, and renal/hepatic function."
             key.contains("semen") ->
                 "WHO 2021 (6th Ed.) Criteria: Lower reference limits — Volume ≥ 1.4 mL, Concentration ≥ 16 Million/mL, Progressive Motility ≥ 30%, Total Motility ≥ 42%, Normal Morphology ≥ 4%. Minimum 2–7 days abstinence recommended."
-            key.contains("histo") || key.contains("biopsy") ->
-                "Histopathology Note: Microscopic impression must be correlated with clinical history, surgical findings, and radiology. Paraffin blocks and stained slides are archived as per NABL retention guidelines."
+            key.contains("pap") ->
+                "Cytology Note (Bethesda 2014): Reported per The Bethesda System for Reporting Cervical Cytology. Correlate abnormal epithelial findings with HPV DNA testing and colposcopy."
+            key.contains("histo") || key.contains("biopsy") || key.contains("fnac") ->
+                "Pathology Note: Microscopic impression must be correlated with clinical history, surgical findings, and radiology. Slides and blocks are archived per NABL retention guidelines."
             key.contains("urine") ->
                 "Clinical Pathology Note: Presence of > 5 Pus Cells/HPF, bacteria, or nitrites may indicate Urinary Tract Infection (confirm with Urine C/S). Persistent albuminuria or glycosuria requires renal & glycemic evaluation."
-            key.contains("vitamin d") || key.contains("vit-d") || key.contains("25-oh") ->
-                "Vitamin D Status: Deficient < 20 ng/mL • Insufficient 20–29 ng/mL • Sufficient 30–100 ng/mL • Toxicity > 100 ng/mL."
+            key.contains("stool") ->
+                "Clinical Pathology Note: Stool occult blood requires 3-day dietary restriction of red meat/NSAIDs for best specificity; positive ova/cyst findings warrant targeted antiparasitic therapy."
             else -> ""
         }
     }

@@ -110,6 +110,7 @@ fun RegistrationBillingScreen(
     var collectionType by remember { mutableStateOf(CollectionType.WALK_IN) }
 
     var testSearch by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
     var selectedTestIds by remember { mutableStateOf(setOf<String>()) }
 
     var discountType by remember { mutableStateOf(DiscountType.AMOUNT) }
@@ -149,13 +150,20 @@ fun RegistrationBillingScreen(
     val amountPaid = (amountPaidText.toDoubleOrNull() ?: 0.0).coerceIn(0.0, netPayable)
     val balanceDue = (netPayable - amountPaid).coerceAtLeast(0.0)
 
-    val filteredTests = remember(tests, testSearch) {
+    val testCategories = remember(tests) {
+        val cats = tests.map { it.category }.distinct()
+        listOf("All") + cats
+    }
+
+    val filteredTests = remember(tests, testSearch, selectedCategory) {
         val q = testSearch.trim().lowercase()
-        if (q.isEmpty()) tests
-        else tests.filter {
-            it.name.lowercase().contains(q) ||
-                it.code.lowercase().contains(q) ||
-                it.category.lowercase().contains(q)
+        tests.filter { test ->
+            val catOk = selectedCategory == "All" || test.category == selectedCategory
+            val qOk = q.isEmpty() ||
+                test.name.lowercase().contains(q) ||
+                test.code.lowercase().contains(q) ||
+                test.category.lowercase().contains(q)
+            catOk && qOk
         }
     }
 
@@ -531,11 +539,28 @@ fun RegistrationBillingScreen(
                     OutlinedTextField(
                         value = testSearch,
                         onValueChange = { testSearch = it },
-                        placeholder = { Text("Search CBC, LFT, Lipid, Thyroid, Full Body...") },
+                        placeholder = { Text("Search CBC, Troponin, AMH, Thyroid, Full Body...") },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().testTag("reg_test_search_input")
                     )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        testCategories.forEach { cat ->
+                            val count = if (cat == "All") tests.size else tests.count { it.category == cat }
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text("$cat ($count)") },
+                                modifier = Modifier.testTag("reg_cat_chip_${cat.lowercase().replace(" ", "_")}")
+                            )
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         filteredTests.forEach { test ->
@@ -581,7 +606,7 @@ fun RegistrationBillingScreen(
                                                     shape = RoundedCornerShape(6.dp)
                                                 ) {
                                                     Text(
-                                                        "PACKAGE",
+                                                        "PKG • ${test.includedTestIds.size} TESTS",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = EmeraldOnTertiaryContainer,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -600,6 +625,19 @@ fun RegistrationBillingScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             TubeTypeBadge(tubeType = test.tubeType)
+                                        }
+                                        if (test.isPackage && test.includedTestIds.isNotEmpty()) {
+                                            val regularSum = test.includedTestIds.sumOf { cid ->
+                                                tests.firstOrNull { it.id == cid }?.price ?: 0.0
+                                            }
+                                            val savings = (regularSum - test.price).coerceAtLeast(0.0)
+                                            if (savings > 0) {
+                                                Text(
+                                                    text = "Save ${formatRupee(savings)} vs individual MRP",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = FlagNormalGreen
+                                                )
+                                            }
                                         }
                                     }
                                     Text(

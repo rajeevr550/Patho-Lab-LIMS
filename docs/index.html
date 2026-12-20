@@ -424,6 +424,7 @@
     .vial-strip-serum { background: #dc2626; color: #ffffff; }
     .vial-strip-fluoride { background: #475569; color: #ffffff; }
     .vial-strip-urine { background: #d97706; color: #ffffff; }
+    .vial-strip-citrate { background: #0284c7; color: #ffffff; }
     .auth-stamp {
       display: inline-flex;
       align-items: center;
@@ -444,10 +445,65 @@
     .max-w-5xl { max-width: 64rem; }
     .gap-1\.5 { gap: 0.375rem; }
     .bg-teal-900 { background-color: #134e4a; }
+    .bg-teal-50 { background-color: #f0fdfa; }
+    .bg-teal-50\/70 { background-color: rgba(240, 253, 250, 0.7); }
     .text-teal-200 { color: #99f6e4; }
     .text-teal-300 { color: #5eead4; }
+    .text-teal-800 { color: #115e59; }
+    .border-teal-200 { border-color: #99f6e4; }
     .border-teal-800 { border-color: #115e59; }
+    .hover\:bg-teal-100:hover { background-color: #ccfbf1; }
+    .bg-emerald-50\/70 { background-color: rgba(236, 253, 245, 0.7); }
+    .bg-emerald-100 { background-color: #d1fae5; }
+    .text-emerald-800 { color: #065f46; }
+    .border-emerald-300 { border-color: #6ee7b7; }
+    .border-emerald-500 { border-color: #10b981; }
+    .hover\:bg-emerald-100:hover { background-color: #d1fae5; }
+    .bg-red-50 { background-color: #fef2f2; }
+    .text-red-900 { color: #7f1d1d; }
+    .border-red-600 { border-color: #dc2626; }
+    .border-rose-400 { border-color: #fb7185; }
+    .border-rose-500 { border-color: #f43f5e; }
+    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (min-width: 640px) {
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
     .border-2 { border-width: 2px; }
+    .relative { position: relative; }
+    .absolute { position: absolute; }
+    .inset-y-0 { top: 0; bottom: 0; }
+    .h-2 { height: 0.5rem; }
+    .h-3 { height: 0.75rem; }
+    .h-12 { height: 3rem; }
+    .h-40 { height: 10rem; }
+    .w-48 { width: 12rem; }
+    .w-60 { width: 15rem; }
+    .whitespace-pre-line { white-space: pre-line; }
+    .whitespace-pre-wrap { white-space: pre-wrap; }
+    .text-brand-600 { color: #0d9488; }
+    .text-teal-700 { color: #0f766e; }
+    .bg-teal-600 { background-color: #0d9488; }
+    .bg-teal-700 { background-color: #0f766e; }
+    .bg-indigo-50 { background-color: #eef2ff; }
+    .bg-indigo-600 { background-color: #4f46e5; }
+    .text-indigo-800 { color: #3730a3; }
+    .text-indigo-900 { color: #312e81; }
+    .border-indigo-200 { border-color: #c7d2fe; }
+    .border-indigo-600 { border-color: #4f46e5; }
+    .border-indigo-700 { border-color: #4338ca; }
+    .border-l-indigo-600 { border-left-color: #4f46e5; }
+    .border-l-brand-600 { border-left-color: #0d9488; }
+    .border-l-slate-800 { border-left-color: #1e293b; }
+    .border-slate-800 { border-color: #1e293b; }
+    .bg-slate-800 { background-color: #1e293b; }
+    .bg-sky-50 { background-color: #f0f9ff; }
+    .bg-sky-600 { background-color: #0284c7; }
+    .text-sky-800 { color: #075985; }
+    .border-sky-200 { border-color: #bae6fd; }
+    .bg-red-600 { background-color: #dc2626; }
+    .bg-blue-600 { background-color: #2563eb; }
+    .bg-purple-600 { background-color: #9333ea; }
+    .bg-amber-500 { background-color: #f59e0b; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
@@ -573,6 +629,7 @@
         if (t.includes('edta')) return 'vial-strip-edta';
         if (t.includes('fluoride')) return 'vial-strip-fluoride';
         if (t.includes('urine')) return 'vial-strip-urine';
+        if (t.includes('citrate') || t.includes('blue')) return 'vial-strip-citrate';
         return 'vial-strip-serum';
       }
 
@@ -585,25 +642,47 @@
         return `${title} ${nm}`;
       }
 
+      function resolveOrderTestsWeb(lab, testIds) {
+        const result = [];
+        const seen = new Set();
+        (testIds || []).forEach(tid => {
+          const item = (lab.tests || []).find(x => x.id === tid);
+          if (!item) return;
+          const bundled = Array.isArray(item.includedTests) ? item.includedTests : (Array.isArray(item.includedTestIds) ? item.includedTestIds : []);
+          if (item.isPackage && bundled.length) {
+            bundled.forEach(cid => {
+              const child = (lab.tests || []).find(x => x.id === cid);
+              if (child && !seen.has(child.id)) {
+                seen.add(child.id);
+                result.push(child);
+              }
+            });
+          } else if (!seen.has(item.id)) {
+            seen.add(item.id);
+            result.push(item);
+          }
+        });
+        return result;
+      }
+
       function getTubeTestGroups(lab, testIds) {
         const groups = {};
-        (testIds || []).forEach(tid => {
-          const t = lab.tests.find(x => x.id === tid);
-          if (!t) return;
+        resolveOrderTestsWeb(lab, testIds).forEach(t => {
           const parts = String(t.tube || 'Serum/Plain').split('+').map(s => s.trim()).filter(Boolean);
           parts.forEach(tube => {
             if (!groups[tube]) groups[tube] = [];
-            groups[tube].push(t.code);
+            if (!groups[tube].includes(t.code)) groups[tube].push(t.code);
           });
         });
         return Object.entries(groups).map(([tube, codes]) => ({ tube, codes }));
       }
 
       const DEFAULT_TESTS = [
+        // --- HEMATOLOGY & COAGULATION ---
         {
           id: 't_cbc',
           code: 'CBC',
-          name: 'Complete Blood Count (CBC)',
+          name: 'Complete Blood Count (CBC + 5-Part Diff)',
           category: 'Hematology',
           price: 350,
           tube: 'EDTA',
@@ -616,9 +695,106 @@
             { key: 'mch', name: 'MCH (Auto)', unit: 'pg', minM: 27, maxM: 32, minF: 27, maxF: 32, auto: true },
             { key: 'mchc', name: 'MCHC (Auto)', unit: 'g/dL', minM: 32, maxM: 36, minF: 32, maxF: 36, auto: true },
             { key: 'wbc', name: 'Total WBC Count', unit: 'cells/µL', minM: 4000, maxM: 11000, minF: 4000, maxF: 11000 },
+            { key: 'neut', name: 'Neutrophils', unit: '%', minM: 40, maxM: 75, minF: 40, maxF: 75 },
+            { key: 'lymph', name: 'Lymphocytes', unit: '%', minM: 20, maxM: 45, minF: 20, maxF: 45 },
+            { key: 'mono', name: 'Monocytes', unit: '%', minM: 2, maxM: 10, minF: 2, maxF: 10 },
+            { key: 'eos', name: 'Eosinophils', unit: '%', minM: 1, maxM: 6, minF: 1, maxF: 6 },
+            { key: 'baso', name: 'Basophils', unit: '%', minM: 0, maxM: 2, minF: 0, maxF: 2 },
             { key: 'platelets', name: 'Platelet Count', unit: 'Lakh/µL', minM: 1.5, maxM: 4.5, minF: 1.5, maxF: 4.5 }
           ]
         },
+        {
+          id: 't_esr',
+          code: 'ESR',
+          name: 'ESR (Erythrocyte Sedimentation Rate)',
+          category: 'Hematology',
+          price: 120,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'esr', name: 'ESR (Westergren 1st Hr)', unit: 'mm/hr', minM: 0, maxM: 15, minF: 0, maxF: 20 }
+          ]
+        },
+        {
+          id: 't_blood_group',
+          code: 'ABO-RH',
+          name: 'Blood Group (ABO & Rh Typing)',
+          category: 'Hematology',
+          price: 150,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'abo', name: 'ABO Blood Group', unit: '', textNormal: 'A / B / AB / O' },
+            { key: 'rh', name: 'Rh (D) Typing', unit: '', textNormal: 'Positive / Negative' }
+          ]
+        },
+        {
+          id: 't_retic',
+          code: 'RETIC',
+          name: 'Reticulocyte Count',
+          category: 'Hematology',
+          price: 250,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'retic_pct', name: 'Reticulocyte Count', unit: '%', minM: 0.5, maxM: 2.5, minF: 0.5, maxF: 2.5 }
+          ]
+        },
+        {
+          id: 't_pbs',
+          code: 'PBS',
+          name: 'Peripheral Blood Smear (GBP)',
+          category: 'Hematology',
+          price: 250,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'pbs_rbc', name: 'RBC Morphology', unit: '', textNormal: 'Normocytic Normochromic' },
+            { key: 'pbs_wbc', name: 'WBC Morphology', unit: '', textNormal: 'Normal count & distribution' },
+            { key: 'pbs_plt', name: 'Platelets & Parasites', unit: '', textNormal: 'Adequate; No hemoparasites' }
+          ]
+        },
+        {
+          id: 't_pt_inr',
+          code: 'PT-INR',
+          name: 'Prothrombin Time (PT / INR)',
+          category: 'Hematology',
+          price: 350,
+          tube: 'Citrate (Blue)',
+          isPackage: false,
+          params: [
+            { key: 'pt_patient', name: 'Patient Prothrombin Time', unit: 'sec', minM: 11.0, maxM: 14.5, minF: 11.0, maxF: 14.5 },
+            { key: 'pt_control', name: 'Control Time', unit: 'sec', minM: 11.5, maxM: 13.5, minF: 11.5, maxF: 13.5 },
+            { key: 'pt_inr', name: 'INR (Auto)', unit: 'ratio', minM: 0.8, maxM: 1.2, minF: 0.8, maxF: 1.2, auto: true }
+          ]
+        },
+        {
+          id: 't_aptt',
+          code: 'APTT',
+          name: 'APTT (Activated Partial Thromboplastin Time)',
+          category: 'Hematology',
+          price: 400,
+          tube: 'Citrate (Blue)',
+          isPackage: false,
+          params: [
+            { key: 'aptt_val', name: 'APTT Time', unit: 'sec', minM: 25.0, maxM: 36.0, minF: 25.0, maxF: 36.0 },
+            { key: 'aptt_ctrl', name: 'Control Time', unit: 'sec', minM: 26.0, maxM: 34.0, minF: 26.0, maxF: 34.0 }
+          ]
+        },
+        {
+          id: 't_d_dimer',
+          code: 'D-DIMER',
+          name: 'D-Dimer Quantitative Assay',
+          category: 'Hematology',
+          price: 1100,
+          tube: 'Citrate (Blue)',
+          isPackage: false,
+          params: [
+            { key: 'ddimer', name: 'D-Dimer (FEU)', unit: 'ng/mL', minM: 0, maxM: 500, minF: 0, maxF: 500 }
+          ]
+        },
+
+        // --- BIOCHEMISTRY, CARDIAC & CRITICAL CARE ---
         {
           id: 't_lft',
           code: 'LFT',
@@ -634,6 +810,7 @@
             { key: 'sgot', name: 'SGOT (AST)', unit: 'U/L', minM: 5, maxM: 40, minF: 5, maxF: 35 },
             { key: 'sgpt', name: 'SGPT (ALT)', unit: 'U/L', minM: 7, maxM: 55, minF: 7, maxF: 45 },
             { key: 'alp', name: 'Alkaline Phosphatase', unit: 'U/L', minM: 40, maxM: 130, minF: 35, maxF: 110 },
+            { key: 'ggt', name: 'GGT (Gamma GT)', unit: 'U/L', minM: 8, maxM: 61, minF: 5, maxM: 36, maxF: 36 },
             { key: 'tp', name: 'Total Protein', unit: 'g/dL', minM: 6.4, maxM: 8.3, minF: 6.4, maxF: 8.3 },
             { key: 'alb', name: 'Albumin', unit: 'g/dL', minM: 3.5, maxM: 5.2, minF: 3.5, maxF: 5.2 },
             { key: 'glob', name: 'Globulin (Auto)', unit: 'g/dL', minM: 2.0, maxM: 3.5, minF: 2.0, maxF: 3.5, auto: true },
@@ -643,23 +820,25 @@
         {
           id: 't_kft',
           code: 'KFT',
-          name: 'Kidney Function Test (KFT)',
+          name: 'Kidney Function Test (KFT / RFT)',
           category: 'Biochemistry',
           price: 600,
           tube: 'Serum/Plain',
           isPackage: false,
           params: [
             { key: 'urea', name: 'Blood Urea', unit: 'mg/dL', minM: 15, maxM: 45, minF: 15, maxF: 45 },
+            { key: 'bun', name: 'BUN (Auto)', unit: 'mg/dL', minM: 7, maxM: 21, minF: 7, maxF: 21, auto: true },
             { key: 'creat', name: 'Serum Creatinine', unit: 'mg/dL', minM: 0.7, maxM: 1.3, minF: 0.5, maxF: 1.1 },
             { key: 'uric', name: 'Uric Acid', unit: 'mg/dL', minM: 3.5, maxM: 7.2, minF: 2.6, maxF: 6.0 },
             { key: 'na', name: 'Sodium (Na+)', unit: 'mEq/L', minM: 135, maxM: 145, minF: 135, maxF: 145 },
-            { key: 'k', name: 'Potassium (K+)', unit: 'mEq/L', minM: 3.5, maxM: 5.1, minF: 3.5, maxF: 5.1 }
+            { key: 'k', name: 'Potassium (K+)', unit: 'mEq/L', minM: 3.5, maxM: 5.1, minF: 3.5, maxF: 5.1 },
+            { key: 'cl', name: 'Chloride (Cl-)', unit: 'mEq/L', minM: 98, maxM: 107, minF: 98, maxF: 107 }
           ]
         },
         {
           id: 't_lipid',
           code: 'LIPID',
-          name: 'Lipid Profile',
+          name: 'Lipid Profile (Complete)',
           category: 'Biochemistry',
           price: 550,
           tube: 'Serum/Plain',
@@ -669,21 +848,9 @@
             { key: 'tg', name: 'Triglycerides', unit: 'mg/dL', minM: 40, maxM: 150, minF: 40, maxF: 150 },
             { key: 'hdl', name: 'HDL Cholesterol', unit: 'mg/dL', minM: 40, maxM: 60, minF: 50, maxF: 65 },
             { key: 'vldl', name: 'VLDL Cholesterol (Auto)', unit: 'mg/dL', minM: 5, maxM: 30, minF: 5, maxF: 30, auto: true },
-            { key: 'ldl', name: 'LDL Cholesterol (Auto)', unit: 'mg/dL', minM: 0, maxM: 100, minF: 0, maxF: 100, auto: true }
-          ]
-        },
-        {
-          id: 't_tft',
-          code: 'TFT',
-          name: 'Thyroid Profile (T3, T4, TSH)',
-          category: 'Hormones',
-          price: 500,
-          tube: 'Serum/Plain',
-          isPackage: false,
-          params: [
-            { key: 't3', name: 'Total T3', unit: 'ng/dL', minM: 80, maxM: 200, minF: 80, maxF: 200 },
-            { key: 't4', name: 'Total T4', unit: 'µg/dL', minM: 5.1, maxM: 14.1, minF: 5.1, maxF: 14.1 },
-            { key: 'tsh', name: 'TSH (Ultrasensitive)', unit: 'µIU/mL', minM: 0.35, maxM: 4.94, minF: 0.35, maxF: 4.94 }
+            { key: 'ldl', name: 'LDL Cholesterol (Auto)', unit: 'mg/dL', minM: 0, maxM: 100, minF: 0, maxF: 100, auto: true },
+            { key: 'non_hdl', name: 'Non-HDL Cholesterol (Auto)', unit: 'mg/dL', minM: 0, maxM: 130, minF: 0, maxF: 130, auto: true },
+            { key: 'tc_hdl', name: 'TC / HDL Ratio (Auto)', unit: 'ratio', minM: 2.0, maxM: 5.0, minF: 2.0, maxM: 4.5, maxF: 4.5, auto: true }
           ]
         },
         {
@@ -700,30 +867,506 @@
           ]
         },
         {
+          id: 't_rbs',
+          code: 'RBS',
+          name: 'Random Blood Sugar (RBS)',
+          category: 'Diabetes',
+          price: 90,
+          tube: 'Fluoride',
+          isPackage: false,
+          params: [
+            { key: 'rbs', name: 'Random Blood Glucose', unit: 'mg/dL', minM: 70, maxM: 140, minF: 70, maxF: 140 }
+          ]
+        },
+        {
           id: 't_hba1c',
           code: 'HBA1C',
-          name: 'HbA1c (Glycated Hemoglobin)',
+          name: 'HbA1c (Glycated Hemoglobin + eAG)',
           category: 'Diabetes',
           price: 450,
           tube: 'EDTA',
           isPackage: false,
           params: [
-            { key: 'hba1c', name: 'HbA1c', unit: '%', minM: 4.0, maxM: 5.6, minF: 4.0, maxF: 5.6 }
+            { key: 'hba1c', name: 'HbA1c', unit: '%', minM: 4.0, maxM: 5.6, minF: 4.0, maxF: 5.6 },
+            { key: 'eag', name: 'Estimated Avg Glucose (Auto)', unit: 'mg/dL', minM: 68, maxM: 117, minF: 68, maxF: 117, auto: true }
           ]
         },
         {
+          id: 't_ogtt',
+          code: 'OGTT',
+          name: 'Oral Glucose Tolerance Test (75g OGTT)',
+          category: 'Diabetes',
+          price: 350,
+          tube: 'Fluoride',
+          isPackage: false,
+          params: [
+            { key: 'ogtt_0', name: 'Fasting Glucose (0 hr)', unit: 'mg/dL', minM: 70, maxM: 92, minF: 70, maxF: 92 },
+            { key: 'ogtt_1', name: '1-Hour Glucose (75g)', unit: 'mg/dL', minM: 70, maxM: 180, minF: 70, maxF: 180 },
+            { key: 'ogtt_2', name: '2-Hour Glucose (75g)', unit: 'mg/dL', minM: 70, maxM: 153, minF: 70, maxF: 153 }
+          ]
+        },
+        {
+          id: 't_elec',
+          code: 'ELEC',
+          name: 'Serum Electrolytes (Na, K, Cl)',
+          category: 'Biochemistry',
+          price: 400,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'na', name: 'Sodium (Na+)', unit: 'mEq/L', minM: 135, maxM: 145, minF: 135, maxF: 145 },
+            { key: 'k', name: 'Potassium (K+)', unit: 'mEq/L', minM: 3.5, maxM: 5.1, minF: 3.5, maxF: 5.1 },
+            { key: 'cl', name: 'Chloride (Cl-)', unit: 'mEq/L', minM: 98, maxM: 107, minF: 98, maxF: 107 }
+          ]
+        },
+        {
+          id: 't_ca_phos',
+          code: 'CA-PHOS',
+          name: 'Serum Calcium, Ionized Ca & Phosphorus',
+          category: 'Biochemistry',
+          price: 450,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'calcium', name: 'Total Calcium', unit: 'mg/dL', minM: 8.6, maxM: 10.3, minF: 8.6, maxF: 10.3 },
+            { key: 'ica', name: 'Ionized Calcium', unit: 'mmol/L', minM: 1.15, maxM: 1.33, minF: 1.15, maxF: 1.33 },
+            { key: 'phos', name: 'Serum Phosphorus', unit: 'mg/dL', minM: 2.5, maxM: 4.5, minF: 2.5, maxF: 4.5 }
+          ]
+        },
+        {
+          id: 't_iron',
+          code: 'IRON',
+          name: 'Iron Studies (Iron, TIBC, UIBC, TSAT%)',
+          category: 'Biochemistry',
+          price: 750,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'iron', name: 'Serum Iron', unit: 'µg/dL', minM: 60, maxM: 170, minF: 50, maxF: 150 },
+            { key: 'tibc', name: 'TIBC', unit: 'µg/dL', minM: 250, maxM: 420, minF: 250, maxF: 420 },
+            { key: 'uibc', name: 'UIBC (Auto)', unit: 'µg/dL', minM: 110, maxM: 370, minF: 110, maxF: 370, auto: true },
+            { key: 'tsat', name: 'Transferrin Saturation (Auto)', unit: '%', minM: 20, maxM: 50, minF: 15, maxF: 50, auto: true }
+          ]
+        },
+        {
+          id: 't_ferritin',
+          code: 'FERRITIN',
+          name: 'Serum Ferritin (CLIA)',
+          category: 'Biochemistry',
+          price: 650,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ferritin', name: 'Serum Ferritin', unit: 'ng/mL', minM: 24, maxM: 336, minF: 11, maxF: 307 }
+          ]
+        },
+        {
+          id: 't_crp',
+          code: 'CRP',
+          name: 'C-Reactive Protein (CRP Quantitative / hs-CRP)',
+          category: 'Biochemistry',
+          price: 450,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'crp', name: 'CRP Quantitative', unit: 'mg/L', minM: 0, maxM: 5.0, minF: 0, maxF: 5.0 }
+          ]
+        },
+        {
+          id: 't_amy_lip',
+          code: 'PANCREAS',
+          name: 'Serum Amylase & Lipase',
+          category: 'Biochemistry',
+          price: 850,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'amylase', name: 'Serum Amylase', unit: 'U/L', minM: 28, maxM: 100, minF: 28, maxF: 100 },
+            { key: 'lipase', name: 'Serum Lipase', unit: 'U/L', minM: 13, maxM: 60, minF: 13, maxF: 60 }
+          ]
+        },
+        {
+          id: 't_cardiac',
+          code: 'CARDIAC',
+          name: 'Cardiac Marker Panel (Troponin-I, CK-MB, CPK, LDH)',
+          category: 'Biochemistry',
+          price: 1600,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'troponin_i', name: 'High-Sensitivity Troponin-I', unit: 'ng/mL', minM: 0, maxM: 0.04, minF: 0, maxF: 0.04 },
+            { key: 'ck_mb', name: 'CK-MB Mass', unit: 'ng/mL', minM: 0, maxM: 5.0, minF: 0, maxF: 5.0 },
+            { key: 'cpk', name: 'Total CPK (CK)', unit: 'U/L', minM: 39, maxM: 308, minF: 26, maxF: 192 },
+            { key: 'ldh', name: 'Serum LDH', unit: 'U/L', minM: 135, maxM: 225, minF: 135, maxF: 214 }
+          ]
+        },
+        {
+          id: 't_bnp',
+          code: 'NTPROBNP',
+          name: 'NT-proBNP (Heart Failure Marker)',
+          category: 'Biochemistry',
+          price: 1900,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'ntprobnp', name: 'NT-proBNP', unit: 'pg/mL', minM: 0, maxM: 125, minF: 0, maxF: 125 }
+          ]
+        },
+
+        // --- ENDOCRINOLOGY, HORMONES & VITAMINS ---
+        {
+          id: 't_tft',
+          code: 'TFT',
+          name: 'Thyroid Profile (Total T3, T4, TSH)',
+          category: 'Hormones',
+          price: 500,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 't3', name: 'Total T3', unit: 'ng/dL', minM: 80, maxM: 200, minF: 80, maxF: 200 },
+            { key: 't4', name: 'Total T4', unit: 'µg/dL', minM: 5.1, maxM: 14.1, minF: 5.1, maxF: 14.1 },
+            { key: 'tsh', name: 'TSH (Ultrasensitive)', unit: 'µIU/mL', minM: 0.35, maxM: 4.94, minF: 0.35, maxF: 4.94 }
+          ]
+        },
+        {
+          id: 't_ftft',
+          code: 'FTFT',
+          name: 'Free Thyroid Profile (Free T3, Free T4, TSH)',
+          category: 'Hormones',
+          price: 850,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ft3', name: 'Free T3', unit: 'pg/mL', minM: 2.0, maxM: 4.4, minF: 2.0, maxF: 4.4 },
+            { key: 'ft4', name: 'Free T4', unit: 'ng/dL', minM: 0.93, maxM: 1.7, minF: 0.93, maxF: 1.7 },
+            { key: 'tsh', name: 'TSH (Ultrasensitive)', unit: 'µIU/mL', minM: 0.35, maxM: 4.94, minF: 0.35, maxF: 4.94 }
+          ]
+        },
+        {
+          id: 't_vit_d',
+          code: 'VIT-D',
+          name: 'Vitamin D (25-OH Total)',
+          category: 'Hormones',
+          price: 1100,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'vit_d', name: '25-Hydroxy Vitamin D', unit: 'ng/mL', minM: 30, maxM: 100, minF: 30, maxF: 100 }
+          ]
+        },
+        {
+          id: 't_vit_b12',
+          code: 'VIT-B12',
+          name: 'Vitamin B12 (Cyanocobalamin)',
+          category: 'Hormones',
+          price: 850,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'vit_b12', name: 'Vitamin B12 Level', unit: 'pg/mL', minM: 211, maxM: 911, minF: 211, maxF: 911 }
+          ]
+        },
+        {
+          id: 't_folate',
+          code: 'FOLATE',
+          name: 'Serum Folate (Folic Acid)',
+          category: 'Hormones',
+          price: 750,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'folate', name: 'Folic Acid', unit: 'ng/mL', minM: 3.1, maxM: 20.5, minF: 3.1, maxF: 20.5 }
+          ]
+        },
+        {
+          id: 't_prolactin',
+          code: 'PRL',
+          name: 'Serum Prolactin (PRL)',
+          category: 'Hormones',
+          price: 550,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'prolactin', name: 'Prolactin', unit: 'ng/mL', minM: 4.0, maxM: 15.2, minF: 4.8, maxF: 23.3 }
+          ]
+        },
+        {
+          id: 't_fsh_lh',
+          code: 'FSH-LH',
+          name: 'FSH, LH & Estradiol (E2) Panel',
+          category: 'Hormones',
+          price: 1200,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'fsh', name: 'FSH', unit: 'mIU/mL', minM: 1.5, maxM: 12.4, minF: 3.5, maxF: 12.5 },
+            { key: 'lh', name: 'LH', unit: 'mIU/mL', minM: 1.7, maxM: 8.6, minF: 2.4, maxF: 12.6 },
+            { key: 'e2', name: 'Estradiol (E2)', unit: 'pg/mL', minM: 11, maxM: 43, minF: 12.5, maxF: 166 }
+          ]
+        },
+        {
+          id: 't_beta_hcg',
+          code: 'BHCG',
+          name: 'Beta-hCG Quantitative',
+          category: 'Hormones',
+          price: 650,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'bhcg', name: 'Beta-hCG Level', unit: 'mIU/mL', minM: 0, maxM: 5.0, minF: 0, maxF: 5.0 }
+          ]
+        },
+        {
+          id: 't_amh',
+          code: 'AMH',
+          name: 'AMH (Anti-Müllerian Hormone)',
+          category: 'Hormones',
+          price: 1650,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'amh', name: 'Serum AMH', unit: 'ng/mL', minM: 0, maxM: 15, minF: 1.0, maxF: 4.5 }
+          ]
+        },
+        {
+          id: 't_insulin',
+          code: 'INS-F',
+          name: 'Fasting Serum Insulin',
+          category: 'Hormones',
+          price: 750,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ins_f', name: 'Insulin (Fasting)', unit: 'µIU/mL', minM: 2.6, maxM: 24.9, minF: 2.6, maxF: 24.9 }
+          ]
+        },
+        {
+          id: 't_cortisol',
+          code: 'CORTISOL',
+          name: 'Serum Cortisol (Morning 8 AM)',
+          category: 'Hormones',
+          price: 650,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'cortisol', name: 'Cortisol (AM)', unit: 'µg/dL', minM: 6.2, maxM: 19.4, minF: 6.2, maxF: 19.4 }
+          ]
+        },
+        {
+          id: 't_pth',
+          code: 'PTH',
+          name: 'Intact Parathyroid Hormone (iPTH)',
+          category: 'Hormones',
+          price: 1300,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'pth', name: 'Intact PTH', unit: 'pg/mL', minM: 15, maxM: 65, minF: 15, maxF: 65 }
+          ]
+        },
+
+        // --- SEROLOGY & INFECTIOUS DISEASE ---
+        {
           id: 't_widal',
           code: 'WIDAL',
-          name: 'Widal Test (Slide/Tube)',
+          name: 'Widal Test (Slide/Tube Agglutination)',
           category: 'Serology',
           price: 250,
           tube: 'Serum/Plain',
           isPackage: false,
           params: [
             { key: 'to', name: 'Salmonella Typhi O', unit: 'Titre', textNormal: 'Negative (<1:80)' },
-            { key: 'th', name: 'Salmonella Typhi H', unit: 'Titre', textNormal: 'Negative (<1:80)' }
+            { key: 'th', name: 'Salmonella Typhi H', unit: 'Titre', textNormal: 'Negative (<1:80)' },
+            { key: 'ah', name: 'S. Paratyphi AH', unit: 'Titre', textNormal: 'Negative (<1:80)' },
+            { key: 'bh', name: 'S. Paratyphi BH', unit: 'Titre', textNormal: 'Negative (<1:80)' }
           ]
         },
+        {
+          id: 't_typhidot',
+          code: 'TYPHIDOT',
+          name: 'Typhidot IgM / IgG Rapid',
+          category: 'Serology',
+          price: 450,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'typhi_igm', name: 'Typhidot IgM', unit: '', textNormal: 'Non-Reactive' },
+            { key: 'typhi_igg', name: 'Typhidot IgG', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_dengue',
+          code: 'DENGUE',
+          name: 'Dengue Duo Profile (NS1, IgM, IgG)',
+          category: 'Serology',
+          price: 900,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'den_ns1', name: 'Dengue NS1 Antigen', unit: '', textNormal: 'Negative' },
+            { key: 'den_igm', name: 'Dengue IgM Antibody', unit: '', textNormal: 'Negative' },
+            { key: 'den_igg', name: 'Dengue IgG Antibody', unit: '', textNormal: 'Negative' }
+          ]
+        },
+        {
+          id: 't_malaria',
+          code: 'MALARIA',
+          name: 'Malaria Parasite (MP Antigen + Smear)',
+          category: 'Serology',
+          price: 350,
+          tube: 'EDTA',
+          isPackage: false,
+          params: [
+            { key: 'mp_ag', name: 'Malaria Pf/Pv Rapid Antigen', unit: '', textNormal: 'Negative' },
+            { key: 'mp_smear', name: 'Thick & Thin Blood Smear', unit: '', textNormal: 'No Malaria Parasite Seen' }
+          ]
+        },
+        {
+          id: 't_chikun',
+          code: 'CHIKUN',
+          name: 'Chikungunya IgM Rapid',
+          category: 'Serology',
+          price: 600,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'chik_igm', name: 'Chikungunya IgM', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_hbsag',
+          code: 'HBSAG',
+          name: 'HBsAg (Hepatitis B Surface Antigen)',
+          category: 'Serology',
+          price: 350,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'hbsag', name: 'HBsAg Screening', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_hcv',
+          code: 'HCV',
+          name: 'Anti-HCV (Hepatitis C Antibody)',
+          category: 'Serology',
+          price: 450,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'hcv', name: 'Anti-HCV Antibody', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_hiv',
+          code: 'HIV',
+          name: 'HIV I & II Antibodies (4th Gen ELISA/Rapid)',
+          category: 'Serology',
+          price: 450,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'hiv_1_2', name: 'HIV 1 & 2 Ag/Ab Combo', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_vdrl',
+          code: 'VDRL',
+          name: 'VDRL / RPR (Syphilis Screening)',
+          category: 'Serology',
+          price: 250,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'vdrl', name: 'VDRL / RPR', unit: '', textNormal: 'Non-Reactive' }
+          ]
+        },
+        {
+          id: 't_ra_aso',
+          code: 'RA-ASO',
+          name: 'RA Factor & ASO Titre (Arthritis Panel)',
+          category: 'Serology',
+          price: 650,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ra_factor', name: 'Rheumatoid Factor (RA)', unit: 'IU/mL', minM: 0, maxM: 14, minF: 0, maxF: 14 },
+            { key: 'aso_titre', name: 'ASO Titre', unit: 'IU/mL', minM: 0, maxM: 200, minF: 0, maxF: 200 }
+          ]
+        },
+        {
+          id: 't_ana',
+          code: 'ANA',
+          name: 'ANA (Antinuclear Antibody - IFA)',
+          category: 'Serology',
+          price: 1100,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ana_res', name: 'ANA Screening (HEp-2)', unit: '', textNormal: 'Negative (<1:40)' },
+            { key: 'ana_pat', name: 'Fluorescence Pattern', unit: '', textNormal: 'Not Applicable' }
+          ]
+        },
+        {
+          id: 't_torch',
+          code: 'TORCH',
+          name: 'TORCH Profile (IgG & IgM 8-Panel)',
+          category: 'Serology',
+          price: 2200,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'toxo_igm', name: 'Toxoplasma IgM', unit: '', textNormal: 'Negative' },
+            { key: 'toxo_igg', name: 'Toxoplasma IgG', unit: '', textNormal: 'Negative' },
+            { key: 'rub_igm', name: 'Rubella IgM', unit: '', textNormal: 'Negative' },
+            { key: 'rub_igg', name: 'Rubella IgG', unit: '', textNormal: 'Negative' },
+            { key: 'cmv_igm', name: 'CMV IgM', unit: '', textNormal: 'Negative' },
+            { key: 'cmv_igg', name: 'CMV IgG', unit: '', textNormal: 'Negative' },
+            { key: 'hsv_igm', name: 'HSV 1 & 2 IgM', unit: '', textNormal: 'Negative' },
+            { key: 'hsv_igg', name: 'HSV 1 & 2 IgG', unit: '', textNormal: 'Negative' }
+          ]
+        },
+
+        // --- TUMOR MARKERS ---
+        {
+          id: 't_psa',
+          code: 'PSA',
+          name: 'Total PSA (Prostate Specific Antigen)',
+          category: 'Tumor Markers',
+          price: 750,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'psa_tot', name: 'Total PSA', unit: 'ng/mL', minM: 0, maxM: 4.0, minF: 0, maxF: 4.0 }
+          ]
+        },
+        {
+          id: 't_ca125',
+          code: 'CA125',
+          name: 'CA-125 (Ovarian Marker)',
+          category: 'Tumor Markers',
+          price: 1100,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'ca125', name: 'CA-125 Level', unit: 'U/mL', minM: 0, maxM: 35, minF: 0, maxF: 35 }
+          ]
+        },
+        {
+          id: 't_cea_afp',
+          code: 'CEA-AFP',
+          name: 'CEA & AFP Tumor Markers',
+          category: 'Tumor Markers',
+          price: 1350,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'cea', name: 'CEA (Carcinoembryonic Ag)', unit: 'ng/mL', minM: 0, maxM: 3.8, minF: 0, maxF: 3.8 },
+            { key: 'afp', name: 'AFP (Alpha-Fetoprotein)', unit: 'ng/mL', minM: 0, maxM: 8.5, minF: 0, maxF: 8.5 }
+          ]
+        },
+
+        // --- CLINICAL PATHOLOGY ---
         {
           id: 't_urine',
           code: 'URINE-R',
@@ -734,12 +1377,65 @@
           isPackage: false,
           params: [
             { key: 'u_ph', name: 'Urine pH', unit: 'pH', minM: 5.0, maxM: 8.0, minF: 5.0, maxF: 8.0 },
-            { key: 'u_sg', name: 'Specific Gravity', unit: '', minM: 1.005, maxM: 1.03, minF: 1.005, maxM: 1.03, maxF: 1.03 },
+            { key: 'u_sg', name: 'Specific Gravity', unit: '', minM: 1.005, maxM: 1.03, minF: 1.005, maxF: 1.03 },
             { key: 'u_prot', name: 'Urine Protein / Albumin', unit: '', textNormal: 'Absent' },
             { key: 'u_sug', name: 'Urine Sugar', unit: '', textNormal: 'Absent' },
-            { key: 'u_pus', name: 'Pus Cells', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 }
+            { key: 'u_ket', name: 'Ketone Bodies', unit: '', textNormal: 'Absent' },
+            { key: 'u_pus', name: 'Pus Cells', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 },
+            { key: 'u_epi', name: 'Epithelial Cells', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 }
           ]
         },
+        {
+          id: 't_upcr',
+          code: 'MICROALB',
+          name: 'Urine Microalbumin & ACR Ratio',
+          category: 'Clinical Pathology',
+          price: 600,
+          tube: 'Urine',
+          isPackage: false,
+          params: [
+            { key: 'ua_alb', name: 'Urine Microalbumin', unit: 'mg/L', minM: 0, maxM: 20, minF: 0, maxF: 20 },
+            { key: 'ua_creat', name: 'Urine Creatinine', unit: 'mg/dL', minM: 20, maxM: 320, minF: 20, maxF: 275 },
+            { key: 'ua_acr', name: 'Albumin / Creatinine Ratio (Auto)', unit: 'mg/g', minM: 0, maxM: 30, minF: 0, maxF: 30, auto: true }
+          ]
+        },
+        {
+          id: 't_stool',
+          code: 'STOOL-R',
+          name: 'Stool Routine, Microscopy & Occult Blood',
+          category: 'Clinical Pathology',
+          price: 200,
+          tube: 'Urine',
+          isPackage: false,
+          params: [
+            { key: 'st_color', name: 'Color & Consistency', unit: '', textNormal: 'Brown / Semi-solid' },
+            { key: 'st_ova', name: 'Ova & Cysts', unit: '', textNormal: 'None seen' },
+            { key: 'st_pus', name: 'Pus Cells & RBCs', unit: '/HPF', textNormal: 'Occasional / Nil' },
+            { key: 'st_ob', name: 'Occult Blood (OB)', unit: '', textNormal: 'Negative' }
+          ]
+        },
+        {
+          id: 't_semen',
+          code: 'SEMEN',
+          name: 'Semen Analysis (WHO 2021 Criteria)',
+          category: 'Clinical Pathology',
+          price: 500,
+          tube: 'Urine',
+          isPackage: false,
+          params: [
+            { key: 'sem_vol', name: 'Volume', unit: 'mL', minM: 1.4, maxM: 6.0, minF: 1.4, maxF: 6.0 },
+            { key: 'sem_ph', name: 'pH', unit: '', minM: 7.2, maxM: 8.0, minF: 7.2, maxF: 8.0 },
+            { key: 'sem_liq', name: 'Liquefaction Time', unit: 'mins', minM: 15, maxM: 60, minF: 15, maxF: 60 },
+            { key: 'sem_conc', name: 'Sperm Concentration', unit: 'Million/mL', minM: 16, maxM: 250, minF: 16, maxF: 250 },
+            { key: 'sem_mot_prog', name: 'Progressive Motility (PR)', unit: '%', minM: 30, maxM: 100, minF: 30, maxF: 100 },
+            { key: 'sem_mot_tot', name: 'Total Motility (PR + NP)', unit: '%', minM: 42, maxM: 100, minF: 42, maxF: 100 },
+            { key: 'sem_morph', name: 'Normal Morphology', unit: '%', minM: 4, maxM: 100, minF: 4, maxF: 100 },
+            { key: 'sem_pus', name: 'Pus Cells / Leucocytes', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 },
+            { key: 'sem_imp', name: 'Microscopic Impression', unit: '', textNormal: 'Normozoospermia' }
+          ]
+        },
+
+        // --- MICROBIOLOGY ---
         {
           id: 't_culture_urine',
           code: 'CULTURE-U',
@@ -791,25 +1487,20 @@
           ]
         },
         {
-          id: 't_semen',
-          code: 'SEMEN',
-          name: 'Semen Analysis (WHO 2021 Criteria)',
-          category: 'Clinical Pathology',
-          price: 500,
+          id: 't_sputum_afb',
+          code: 'AFB-SPUTUM',
+          name: 'Sputum AFB (ZN Stain) & Gram Stain',
+          category: 'Microbiology',
+          price: 300,
           tube: 'Urine',
           isPackage: false,
           params: [
-            { key: 'sem_vol', name: 'Volume', unit: 'mL', minM: 1.4, maxM: 6.0, minF: 1.4, maxF: 6.0 },
-            { key: 'sem_ph', name: 'pH', unit: '', minM: 7.2, maxM: 8.0, minF: 7.2, maxF: 8.0 },
-            { key: 'sem_liq', name: 'Liquefaction Time', unit: 'mins', minM: 15, maxM: 60, minF: 15, maxF: 60 },
-            { key: 'sem_conc', name: 'Sperm Concentration', unit: 'Million/mL', minM: 16, maxM: 250, minF: 16, maxF: 250 },
-            { key: 'sem_mot_prog', name: 'Progressive Motility (PR)', unit: '%', minM: 30, maxM: 100, minF: 30, maxF: 100 },
-            { key: 'sem_mot_tot', name: 'Total Motility (PR + NP)', unit: '%', minM: 42, maxM: 100, minF: 42, maxF: 100 },
-            { key: 'sem_morph', name: 'Normal Morphology', unit: '%', minM: 4, maxM: 100, minF: 4, maxF: 100 },
-            { key: 'sem_pus', name: 'Pus Cells / Leucocytes', unit: '/HPF', minM: 0, maxM: 5, minF: 0, maxF: 5 },
-            { key: 'sem_imp', name: 'Microscopic Impression', unit: '', textNormal: 'Normozoospermia' }
+            { key: 'afb_res', name: 'Acid Fast Bacilli (ZN Stain)', unit: '', textNormal: 'No Acid Fast Bacilli Seen' },
+            { key: 'gram_res', name: 'Gram Stain & Epithelial Cells', unit: '', textNormal: 'Few epithelial cells, mixed flora' }
           ]
         },
+
+        // --- HISTOPATHOLOGY & CYTOLOGY ---
         {
           id: 't_histo',
           code: 'HISTO',
@@ -827,26 +1518,104 @@
           ]
         },
         {
+          id: 't_fnac',
+          code: 'FNAC',
+          name: 'FNAC (Fine Needle Aspiration Cytology)',
+          category: 'Histopathology',
+          price: 900,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'desc_site', name: 'Site of Aspiration & Swelling Size', unit: '', descriptive: true, textNormal: 'Describe anatomical site & size' },
+            { key: 'desc_micro', name: 'Microscopic Smear Findings', unit: '', descriptive: true, textNormal: 'Describe cellularity & background' },
+            { key: 'desc_impression', name: 'Cytological Impression', unit: '', descriptive: true, textNormal: 'Reactive / Benign / Correlate clinically' }
+          ]
+        },
+        {
+          id: 't_pap_smear',
+          code: 'PAP-LBC',
+          name: 'Pap Smear / LBC (Bethesda System)',
+          category: 'Histopathology',
+          price: 850,
+          tube: 'Serum/Plain',
+          isPackage: false,
+          params: [
+            { key: 'desc_adequacy', name: 'Specimen Adequacy', unit: '', descriptive: true, textNormal: 'Satisfactory for evaluation' },
+            { key: 'desc_micro', name: 'Microscopic & Epithelial Findings', unit: '', descriptive: true, textNormal: 'Squamous & endocervical cells seen' },
+            { key: 'desc_impression', name: 'Bethesda Interpretation', unit: '', descriptive: true, textNormal: 'NILM (Negative for Intraepithelial Lesion or Malignancy)' }
+          ]
+        },
+
+        // --- HEALTH PACKAGES ---
+        {
           id: 't_fullbody',
           code: 'PKG-FULL',
-          name: 'Full Body Health Checkup Package',
+          name: 'Executive Full Body Health Checkup (8 Panels)',
           category: 'Health Package',
           price: 1899,
           tube: 'EDTA + Serum + Fluoride + Urine',
           isPackage: true,
-          includedTests: ['t_cbc', 't_lft', 't_kft', 't_lipid', 't_tft', 't_bs', 't_urine'],
-          params: [
-            { key: 'hb', name: 'Hemoglobin (Hb)', unit: 'g/dL', minM: 13.0, maxM: 17.0, minF: 12.0, maxF: 15.5 },
-            { key: 'tbil', name: 'Total Bilirubin', unit: 'mg/dL', minM: 0.2, maxM: 1.2, minF: 0.2, maxF: 1.2 },
-            { key: 'creat', name: 'Serum Creatinine', unit: 'mg/dL', minM: 0.7, maxM: 1.3, minF: 0.5, maxF: 1.1 },
-            { key: 'tc', name: 'Total Cholesterol', unit: 'mg/dL', minM: 120, maxM: 200, minF: 120, maxF: 200 },
-            { key: 'tsh', name: 'TSH', unit: 'µIU/mL', minM: 0.35, maxM: 4.94, minF: 0.35, maxF: 4.94 },
-            { key: 'fbs', name: 'Fasting Blood Sugar', unit: 'mg/dL', minM: 70, maxM: 100, minF: 70, maxF: 100 }
-          ]
+          includedTests: ['t_cbc', 't_lft', 't_kft', 't_lipid', 't_tft', 't_bs', 't_hba1c', 't_urine'],
+          params: []
+        },
+        {
+          id: 't_pkg_fever',
+          code: 'PKG-FEVER',
+          name: 'Comprehensive Fever Panel (CBC, Widal, Dengue, Malaria, Urine)',
+          category: 'Health Package',
+          price: 1699,
+          tube: 'EDTA + Serum + Urine',
+          isPackage: true,
+          includedTests: ['t_cbc', 't_widal', 't_dengue', 't_malaria', 't_urine'],
+          params: []
+        },
+        {
+          id: 't_pkg_diab',
+          code: 'PKG-DIAB',
+          name: 'Diabetes & Renal Care Package (Sugar, HbA1c, KFT, Lipid, ACR)',
+          category: 'Health Package',
+          price: 1799,
+          tube: 'EDTA + Serum + Fluoride + Urine',
+          isPackage: true,
+          includedTests: ['t_bs', 't_hba1c', 't_kft', 't_lipid', 't_upcr'],
+          params: []
+        },
+        {
+          id: 't_pkg_anc',
+          code: 'PKG-ANC',
+          name: 'Antenatal Care (ANC) Pregnancy Profile',
+          category: 'Health Package',
+          price: 1999,
+          tube: 'EDTA + Serum + Fluoride + Urine',
+          isPackage: true,
+          includedTests: ['t_cbc', 't_blood_group', 't_bs', 't_tft', 't_hbsag', 't_hiv', 't_vdrl', 't_urine'],
+          params: []
+        },
+        {
+          id: 't_pkg_cardiac',
+          code: 'PKG-CARDIAC',
+          name: 'Cardiac Care Profile (CBC, Lipid, Troponin/CKMB, hs-CRP, HbA1c, Elec)',
+          category: 'Health Package',
+          price: 2599,
+          tube: 'EDTA + Serum',
+          isPackage: true,
+          includedTests: ['t_cbc', 't_lipid', 't_cardiac', 't_crp', 't_hba1c', 't_elec'],
+          params: []
+        },
+        {
+          id: 't_pkg_anemia',
+          code: 'PKG-ANEMIA',
+          name: 'Anemia Profile (CBC, Retic, Iron/TIBC, Ferritin, B12, Folate)',
+          category: 'Health Package',
+          price: 2199,
+          tube: 'EDTA + Serum',
+          isPackage: true,
+          includedTests: ['t_cbc', 't_retic', 't_iron', 't_ferritin', 't_vit_b12', 't_folate'],
+          params: []
         }
       ];
 
-      const ADVANCED_CLINICAL_TEST_IDS = ['t_culture_urine', 't_culture_blood', 't_semen', 't_histo'];
+      const ADVANCED_CLINICAL_TEST_IDS = DEFAULT_TESTS.map(t => t.id);
       const REJECTION_REASONS_WEB = [
         'Hemolyzed Sample',
         'Clotted EDTA Vial',
@@ -975,6 +1744,14 @@
           { id: 'exp_2', title: 'Staff Tea & Clinic Supplies', category: 'Office', amount: 140, date: todayIso(), createdAt: now - 3600000 * 1 }
         ] : [];
 
+        const qcLogs = seedDemo ? [
+          { id: 'qc_1', date: todayIso(), analyzer: 'Mindray BC-5150 Hematology', parameter: 'Hemoglobin (Hb) L1', level: 'L1 Normal', targetMean: 13.5, sd: 0.4, observed: 13.4, techName: 'R. K. Mishra', notes: 'Calibrated morning run', createdAt: now - 3600000 * 6 },
+          { id: 'qc_2', date: todayIso(), analyzer: 'Mindray BC-5150 Hematology', parameter: 'Hemoglobin (Hb) L1', level: 'L1 Normal', targetMean: 13.5, sd: 0.4, observed: 13.7, techName: 'R. K. Mishra', notes: 'Mid-day verification', createdAt: now - 3600000 * 2 },
+          { id: 'qc_3', date: todayIso(), analyzer: 'Erba EM-200 Biochemistry', parameter: 'Serum Creatinine L2', level: 'L2 High', targetMean: 4.2, sd: 0.2, observed: 4.3, techName: 'R. K. Mishra', notes: 'Within 1SD', createdAt: now - 3600000 * 5 },
+          { id: 'qc_4', date: todayIso(), analyzer: 'Erba EM-200 Biochemistry', parameter: 'Glucose Fasting L1', level: 'L1 Normal', targetMean: 95.0, sd: 3.5, observed: 103.5, techName: 'S. Verma', notes: 'Reagent lot #204B checked', createdAt: now - 3600000 * 4 },
+          { id: 'qc_5', date: todayIso(), analyzer: 'Snibe Maglumi CLIA', parameter: 'TSH L1', level: 'L1 Normal', targetMean: 1.85, sd: 0.12, observed: 1.91, techName: 'R. K. Mishra', notes: 'Routine morning QC', createdAt: now - 3600000 * 3 }
+        ] : [];
+
         return {
           id: labId,
           settings: {
@@ -985,7 +1762,8 @@
             technicianName: 'R. K. Mishra (DMLT)',
             pathologistName: 'Dr. Ananya Sen (MD Pathology)',
             branches: effectiveBranches,
-            nextSampleSeq: seedDemo ? 1004 : 1001
+            nextSampleSeq: seedDemo ? 1004 : 1001,
+            catalogVersion: 2
           },
           tests: JSON.parse(JSON.stringify(DEFAULT_TESTS)),
           doctors,
@@ -993,7 +1771,8 @@
           orders,
           inventory,
           expenses,
-          settlements: []
+          settlements: [],
+          qcLogs
         };
       }
 
@@ -1020,6 +1799,7 @@
         tab: 'dashboard',
         sidebarOpen: false,
         branchFilter: 'ALL',
+        dashFilter: 'ALL',
         search: '',
         resultSearch: '',
         misDate: todayIso(),
@@ -1028,6 +1808,11 @@
         modal: null,
         includeLetterhead: true,
         includeFootnotes: true,
+        reportTheme: 'teal',
+        draftWatermark: false,
+        opsCategory: 'ALL',
+        opsSearch: '',
+        qcAnalyzerFilter: 'ALL',
         reg: {
           title: 'Mr.',
           mobile: '',
@@ -1039,11 +1824,19 @@
           collectionType: 'Walk-in',
           selectedTests: [],
           testSearch: '',
+          testCategory: 'ALL',
           discountValue: 0,
           discountType: 'flat',
           amountPaid: '',
-          paymentMode: 'Cash'
+          paymentMode: 'Cash',
+          campMode: false,
+          campName: 'Community Health Camp',
+          freeCamp: false,
+          campCount: 0,
+          campTotalBilled: 0,
+          lastCampSaved: ''
         },
+        docPeriod: 'this_month',
         resultOverrides: {},
         isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
         swReady: false,
@@ -1091,12 +1884,14 @@
         if (lab.settings.features.mis === undefined) lab.settings.features.mis = true;
         if (lab.settings.features.home_collection === undefined) lab.settings.features.home_collection = true;
         if (lab.settings.features.patients === undefined) lab.settings.features.patients = true;
+        if (lab.settings.features.qc === undefined) lab.settings.features.qc = true;
         if (lab.settings.defaultLetterhead === undefined) {
           lab.settings.defaultLetterhead = true;
         }
         if (lab.settings.includeFootnotes === undefined) {
           lab.settings.includeFootnotes = true;
         }
+        if (!Array.isArray(lab.qcLogs)) lab.qcLogs = [];
         if (!lab.settings.whatsappLang) lab.settings.whatsappLang = 'en';
         const waDef = WA_TEMPLATE_PRESETS_WEB[lab.settings.whatsappLang] || WA_TEMPLATE_PRESETS_WEB.en;
         if (!lab.settings.whatsappTemplates || typeof lab.settings.whatsappTemplates !== 'object') {
@@ -1106,18 +1901,35 @@
             if (!lab.settings.whatsappTemplates[k]) lab.settings.whatsappTemplates[k] = waDef[k];
           });
         }
-        if (!lab.settings.clinicalTemplatesSeeded) {
-          lab.tests = lab.tests || [];
-          const existingIds = new Set(lab.tests.map(t => t.id));
-          ADVANCED_CLINICAL_TEST_IDS.forEach(tid => {
-            if (!existingIds.has(tid)) {
-              const def = DEFAULT_TESTS.find(t => t.id === tid);
-              if (def) lab.tests.push(JSON.parse(JSON.stringify(def)));
-            }
-          });
+        if ((lab.settings.catalogVersion || 0) < 2) {
+          mergeMissingCatalogTestsWeb(lab);
+          lab.settings.catalogVersion = 2;
           lab.settings.clinicalTemplatesSeeded = true;
         }
         if (db.adminPin === undefined) db.adminPin = '';
+      }
+
+      function mergeMissingCatalogTestsWeb(lab) {
+        lab.tests = lab.tests || [];
+        const existingById = new Map(lab.tests.map(t => [t.id, t]));
+        let added = 0;
+        DEFAULT_TESTS.forEach(def => {
+          const existing = existingById.get(def.id);
+          if (!existing) {
+            lab.tests.push(JSON.parse(JSON.stringify(def)));
+            added++;
+          } else if (!existing.isPackage && Array.isArray(def.params) && def.params.length) {
+            existing.params = existing.params || [];
+            const exKeys = new Set(existing.params.map(p => p.key));
+            def.params.forEach(dp => {
+              if (!exKeys.has(dp.key)) existing.params.push(JSON.parse(JSON.stringify(dp)));
+            });
+          } else if (existing.isPackage && def.id === 't_fullbody' && Array.isArray(def.includedTests)) {
+            existing.includedTests = existing.includedTests || def.includedTests.slice();
+            if (!existing.includedTests.includes('t_hba1c')) existing.includedTests.push('t_hba1c');
+          }
+        });
+        return added;
       }
 
       function renderWaTemplateWeb(template, vars) {
@@ -1178,6 +1990,45 @@
         if (k.includes('VIT') && (k.includes('D') || k.includes('25-OH'))) {
           return 'Vitamin D (25-OH) Reference: Deficient < 20 ng/mL | Insufficient 20–29 ng/mL | Sufficient 30–100 ng/mL | Potential Toxicity > 100 ng/mL.';
         }
+        if (k.includes('B12') || k.includes('FOLATE')) {
+          return 'Hematology Note: Vitamin B12 (< 211 pg/mL) or Folate deficiency leads to megaloblastic anemia & elevated MCV (> 100 fL). Correlate with peripheral smear and serum homocysteine.';
+        }
+        if (k.includes('PT-INR') || k.includes('PROTHROMBIN') || k.includes('APTT')) {
+          return 'Coagulation Note: Therapeutic INR target for most anticoagulation indications is 2.0–3.0 (2.5–3.5 for mechanical valves). Prolonged PT/APTT requires liver function & factor correlation.';
+        }
+        if (k.includes('D-DIMER') || k.includes('DIMER')) {
+          return 'Coagulation Note: D-Dimer < 500 ng/mL FEU has high negative predictive value for DVT/PE in low-probability patients. Elevation occurs in thrombosis, infection, inflammation, trauma, and pregnancy.';
+        }
+        if (k.includes('CARDIAC') || k.includes('TROPONIN') || k.includes('NTPROBNP') || k.includes('BNP')) {
+          return 'Cardiac Note: Elevated Troponin-I (> 0.04 ng/mL) indicates myocardial injury; serial 3-hour testing is advised in acute chest pain. NT-proBNP > 125 pg/mL warrants echocardiography correlation.';
+        }
+        if (k.includes('IRON') || k.includes('FERRITIN') || k.includes('TIBC')) {
+          return 'Iron Metabolism Note: Low Serum Ferritin (< 15–24 ng/mL) with low TSAT (< 15%) and elevated TIBC confirms iron-deficiency anemia. Ferritin acts as an acute-phase reactant and rises in inflammation.';
+        }
+        if (k.includes('CRP')) {
+          return 'Inflammation Note: CRP > 5 mg/L indicates acute inflammation, infection, or tissue injury. hs-CRP < 1.0 mg/L low CV risk | 1.0–3.0 average risk | > 3.0 high risk.';
+        }
+        if (k.includes('PANCREAS') || k.includes('AMYLASE') || k.includes('LIPASE')) {
+          return 'Clinical Note: Serum Lipase is more specific and remains elevated longer than Amylase in acute pancreatitis. Elevation >= 3x upper limit of normal is diagnostic with clinical abdominal pain.';
+        }
+        if (k.includes('PSA') || k.includes('CA125') || k.includes('CEA') || k.includes('AFP')) {
+          return 'Tumor Marker Note: Serum tumor markers are intended primarily for prognosis and monitoring therapy rather than standalone cancer screening. Elevated values must be correlated with imaging and biopsy.';
+        }
+        if (k.includes('HIV') || k.includes('HBSAG') || k.includes('HCV') || k.includes('VDRL') || k.includes('TORCH')) {
+          return 'Serology Note: Screening reactive results must be confirmed by Western Blot / NAT / PCR or quantitative confirmatory assays prior to final clinical diagnosis.';
+        }
+        if (k.includes('AMH') || k.includes('BHCG') || k.includes('BETA-HCG') || k.includes('PROLACTIN') || k.includes('FSH')) {
+          return 'Endocrine Note: Reproductive hormone interpretation varies significantly with menstrual cycle phase (follicular/ovulatory/luteal), gestational week, and time of collection.';
+        }
+        if (k.includes('MICROALB') || k.includes('ACR')) {
+          return 'KDIGO Albuminuria Staging (ACR): Normal < 30 mg/g | Moderately Increased 30–300 mg/g | Severely Increased > 300 mg/g. Confirm persistent elevation on 2 of 3 specimens over 3 months.';
+        }
+        if (k.includes('PAP')) {
+          return 'Reported as per The Bethesda System for Reporting Cervical Cytology. Routine repeat screening or HPV co-testing per gynecological guidelines.';
+        }
+        if (k.includes('STOOL')) {
+          return 'Clinical Note: At least 3 consecutive stool specimens on alternate days improve sensitivity for parasitic cysts/ova and occult GI bleeding.';
+        }
         return '';
       }
 
@@ -1229,13 +2080,13 @@
         if (t.includes('edta')) return 'bg-purple-100 text-purple-800';
         if (t.includes('fluoride')) return 'bg-slate-200 text-slate-800';
         if (t.includes('urine')) return 'bg-amber-100 text-amber-800';
+        if (t.includes('citrate') || t.includes('blue')) return 'bg-sky-50 text-sky-800 border border-sky-200';
         return 'bg-rose-100 text-rose-800';
       }
 
       function getTestTubes(lab, testIds) {
         const set = new Set();
-        (testIds || []).forEach(tid => {
-          const t = lab.tests.find(x => x.id === tid);
+        resolveOrderTestsWeb(lab, testIds).forEach(t => {
           if (t && t.tube) {
             t.tube.split('+').forEach(p => set.add(p.trim()));
           }
@@ -1281,13 +2132,18 @@
         else if (k.includes('wbc') || k.includes('tlc')) { low = 2000; high = 30000; }
         else if (k.includes('fbs') || k.includes('ppbs') || k.includes('rbs') || k.includes('glucose') || k.includes('sugar')) { low = 50; high = 400; }
         else if (k.includes('hba1c')) { high = 11.0; }
-        else if (k.includes('creat')) { high = 5.0; }
+        else if (k.includes('creat') && !k.includes('urine') && !k.includes('ua_')) { high = 5.0; }
         else if (k.includes('tbil') || k.includes('total bilirubin')) { high = 12.0; }
         else if (k.includes('sgot') || k.includes('sgpt') || k.includes('ast') || k.includes('alt')) { high = 500; }
         else if (k.includes('tsh')) { low = 0.05; high = 40.0; }
         else if (k.includes('potassium') || k.trim() === 'k') { low = 2.8; high = 6.2; }
         else if (k.includes('sodium') || k.trim() === 'na') { low = 120; high = 160; }
-        else if (k.includes('urea')) { high = 120; }
+        else if (k.includes('urea') && !k.includes('bun')) { high = 120; }
+        else if (k.includes('troponin')) { high = 0.4; }
+        else if (k.includes('ddimer') || k.includes('d-dimer')) { high = 1000; }
+        else if (k.includes('pt_inr') || k.includes('inr')) { high = 4.5; }
+        else if (k.includes('amylase') || k.includes('lipase')) { high = 400; }
+        else if (k.includes('calcium') && !k.includes('ica')) { low = 6.5; high = 13.0; }
         if (low !== null && num <= low) return 'CRITICAL LOW';
         if (high !== null && num >= high) return 'CRITICAL HIGH';
         return null;
@@ -1296,10 +2152,9 @@
       function collectOrderCriticalFindings(lab, order) {
         const list = [];
         if (!order || !order.results) return list;
-        (order.testIds || []).forEach(tid => {
-          const test = lab.tests.find(x => x.id === tid);
-          const entry = order.results[tid];
-          if (!test || !entry || !entry.values) return;
+        resolveOrderTestsWeb(lab, order.testIds).forEach(test => {
+          const entry = order.results[test.id];
+          if (!entry || !entry.values) return;
           (test.params || []).forEach(p => {
             const raw = entry.values[p.key];
             const lvl = evaluateCriticalWeb(p, raw);
@@ -1445,11 +2300,39 @@
           if (tc !== null && hdl !== null && !isNaN(vldl) && !ov.ldl) {
             v.ldl = Math.max(0, tc - hdl - vldl).toFixed(2);
           }
+          if (tc !== null && hdl !== null && !ov.non_hdl) {
+            v.non_hdl = Math.max(0, tc - hdl).toFixed(2);
+          }
+          if (tc !== null && hdl !== null && hdl > 0 && !ov.tc_hdl) {
+            v.tc_hdl = (tc / hdl).toFixed(2);
+          }
         } else if (testCode === 'CBC') {
           const hb = n('hb'), rbc = n('rbc'), pcv = n('pcv');
           if (pcv !== null && rbc !== null && rbc > 0 && !ov.mcv) v.mcv = ((pcv * 10) / rbc).toFixed(2);
           if (hb !== null && rbc !== null && rbc > 0 && !ov.mch) v.mch = ((hb * 10) / rbc).toFixed(2);
           if (hb !== null && pcv !== null && pcv > 0 && !ov.mchc) v.mchc = ((hb * 100) / pcv).toFixed(2);
+        } else if (testCode === 'KFT' || testCode === 'RFT') {
+          const urea = n('urea');
+          if (urea !== null && !ov.bun) v.bun = (urea * 0.467).toFixed(1);
+        } else if (testCode === 'HBA1C') {
+          const a1c = n('hba1c');
+          if (a1c !== null && !ov.eag) v.eag = Math.round(28.7 * a1c - 46.7).toString();
+        } else if (testCode === 'IRON') {
+          const iron = n('iron'), tibc = n('tibc');
+          if (iron !== null && tibc !== null) {
+            if (!ov.uibc) v.uibc = Math.max(0, tibc - iron).toFixed(1);
+            if (tibc > 0 && !ov.tsat) v.tsat = ((iron / tibc) * 100).toFixed(1);
+          }
+        } else if (testCode === 'PT-INR' || testCode === 'PT_INR') {
+          const pt = n('pt_patient'), ctrl = n('pt_control');
+          if (pt !== null && ctrl !== null && ctrl > 0 && !ov.pt_inr) {
+            v.pt_inr = Math.pow(pt / ctrl, 1.1).toFixed(2);
+          }
+        } else if (testCode === 'MICROALB' || testCode === 'UPCR') {
+          const alb = n('ua_alb'), cr = n('ua_creat');
+          if (alb !== null && cr !== null && cr > 0 && !ov.ua_acr) {
+            v.ua_acr = ((alb * 100) / cr).toFixed(1);
+          }
         }
         return v;
       }
@@ -1484,6 +2367,53 @@
         return Number(doc.commissionValue || 0);
       }
 
+      function getDoctorPeriodInfoWeb(periodKey) {
+        const now = Date.now();
+        const d = new Date();
+        if (periodKey === 'all') return { key: 'all', label: 'All Time', fromTs: 0, toTs: Number.MAX_SAFE_INTEGER };
+        if (periodKey === 'last_30') return { key: 'last_30', label: 'Last 30 Days', fromTs: now - 30 * 86400000, toTs: now };
+        if (periodKey === 'last_month') {
+          const startThis = new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0).getTime();
+          const startLast = new Date(d.getFullYear(), d.getMonth() - 1, 1, 0, 0, 0, 0).getTime();
+          return { key: 'last_month', label: 'Last Month', fromTs: startLast, toTs: startThis - 1 };
+        }
+        const startThis = new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0).getTime();
+        return { key: 'this_month', label: 'This Month', fromTs: startThis, toTs: now };
+      }
+
+      function settlementTimestampWeb(st) {
+        if (st && st.settledAt) return Number(st.settledAt);
+        if (st && st.date) {
+          const p = Date.parse(st.date);
+          if (!isNaN(p)) return p;
+        }
+        return 0;
+      }
+
+      function buildWhatsAppDoctorStatementUrl(lab, doctor, docOrders, docSettlements, periodLabel) {
+        const billing = docOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+        const earned = docOrders.reduce((s, o) => s + doctorCommissionForOrder(lab, o), 0);
+        const paid = docSettlements.reduce((s, st) => s + Number(st.amount || 0), 0);
+        const pending = Math.max(0, earned - paid);
+        const rateText = doctor.commissionType === 'percent' ? `${doctor.commissionValue}% of bill` : `₹${doctor.commissionValue}/case`;
+        const text = [
+          `*${lab.settings.labName} — Referral Commission Statement*`,
+          `Period: *${periodLabel}*`,
+          `Doctor: *${doctor.name}* (${doctor.clinic || doctor.degree || 'Consultant'})`,
+          `Rate: ${rateText}`,
+          `-------------------------`,
+          `Total Referrals: *${docOrders.length} cases*`,
+          `Total Billed: *${formatCurrency(billing)}*`,
+          `Commission Earned: *${formatCurrency(earned)}*`,
+          `Amount Settled: *${formatCurrency(paid)}*`,
+          `*Net Payable Balance: ${formatCurrency(pending)}*`,
+          `-------------------------`,
+          `Thank you for your association with ${lab.settings.labName}!`,
+          `Contact: ${lab.settings.phone || ''}`
+        ].join('\n');
+        return `https://wa.me/${normalizeWaPhoneWeb(doctor.phone || '')}?text=${encodeURIComponent(text)}`;
+      }
+
       function buildWhatsAppReceiptUrl(lab, order) {
         const testsList = order.testIds.map(id => {
           const t = lab.tests.find(x => x.id === id);
@@ -1509,9 +2439,8 @@
 
       function buildWhatsAppReportUrl(lab, order) {
         const abnormalLines = [];
-        order.testIds.forEach(tid => {
-          const test = lab.tests.find(x => x.id === tid);
-          const entry = (order.results || {})[tid];
+        resolveOrderTestsWeb(lab, order.testIds).forEach(test => {
+          const entry = (order.results || {})[test.id];
           if (!test || !entry || !entry.values) return;
           test.params.forEach(p => {
             const val = entry.values[p.key];
@@ -1756,6 +2685,7 @@
         const dueCount = branchOrders.filter(o => (Number(o.netPayable || 0) - Number(o.amountPaid || 0)) > 0.01).length;
         const collectPending = branchOrders.filter(o => o.status === 'Registered').length;
         const resultPending = branchOrders.filter(o => o.status === 'Sample Collected' || o.status === 'In-Process').length;
+        const qcRejectCount = (lab.qcLogs || []).filter(q => evaluateWestgardWeb(q).status === 'REJECT').length;
 
         const homePending = branchOrders.filter(o => o.collectionType === 'Home Collection' && (o.homeStatus || 'Scheduled') !== 'Lab Received').length;
 
@@ -1773,7 +2703,8 @@
             title: 'Laboratory Floor',
             items: [
               { id: 'samples', label: 'Phlebotomy & Vials', badge: collectPending || '', badgeCls: 'nav-badge-warn', enabled: feat.samples !== false },
-              { id: 'results', label: 'Result Workbench', kbd: 'F4', badge: resultPending || '', badgeCls: '', enabled: feat.results !== false }
+              { id: 'results', label: 'Result Workbench', kbd: 'F4', badge: resultPending || '', badgeCls: '', enabled: feat.results !== false },
+              { id: 'qc', label: 'Daily IQC & Analyzer QC', kbd: 'QC', badge: qcRejectCount || '', badgeCls: 'nav-badge-alert', enabled: feat.qc !== false }
             ]
           },
           {
@@ -1908,6 +2839,7 @@
           case 'dues': return renderDueCollection(lab);
           case 'samples': return renderSampleQueue(lab);
           case 'results': return renderResultEntry(lab);
+          case 'qc': return renderQualityControl(lab);
           case 'patients': return renderPatientDirectory(lab);
           case 'mis': return renderMisReport(lab);
           case 'doctors': return renderDoctors(lab);
@@ -1928,7 +2860,12 @@
         const ready = orders.filter(o => o.status === 'Report Ready' || o.status === 'Delivered').length;
 
         const q = ui.search.trim().toLowerCase();
+        const dueFilterCnt = orders.filter(o => (Number(o.netPayable || 0) - Number(o.amountPaid || 0)) > 0.01).length;
+        const critFilterCnt = orders.filter(o => collectOrderCriticalFindings(lab, o).length > 0).length;
         const visible = orders.filter(o => {
+          if (ui.dashFilter === 'DUE' && (Number(o.netPayable || 0) - Number(o.amountPaid || 0)) <= 0.01) return false;
+          else if (ui.dashFilter === 'CRITICAL' && collectOrderCriticalFindings(lab, o).length === 0) return false;
+          else if (!['ALL', 'DUE', 'CRITICAL'].includes(ui.dashFilter) && o.status !== ui.dashFilter) return false;
           if (!q) return true;
           return fullPatientName(o).toLowerCase().includes(q) ||
             o.mobile.toLowerCase().includes(q) ||
@@ -1938,28 +2875,44 @@
 
         const readyOrders = orders.filter(o => o.status === 'Report Ready' || o.status === 'Delivered');
         const overdueCount = orders.filter(o => computeTatWeb(o).overdue).length;
+        const dashFilters = [
+          { k: 'ALL', label: `All (${orders.length})` },
+          { k: 'Registered', label: `Registered (${orders.filter(o => o.status === 'Registered').length})` },
+          { k: 'Sample Collected', label: `Collected (${orders.filter(o => o.status === 'Sample Collected').length})` },
+          { k: 'In-Process', label: `In-Process (${orders.filter(o => o.status === 'In-Process').length})` },
+          { k: 'Report Ready', label: `Ready (${orders.filter(o => o.status === 'Report Ready').length})` },
+          { k: 'DUE', label: `Pending Due (${dueFilterCnt})` },
+          { k: 'CRITICAL', label: `Critical (${critFilterCnt})` }
+        ];
 
         return `
           ${renderBranchFilterBar(lab)}
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-5">
             ${kpiCard("Today's Patients", todayOrders.length, `${orders.length} total cases`, 'text-brand-700')}
             ${kpiCard('Total Collection', formatCurrency(revenue), 'Cash + UPI + Card', 'text-emerald-700')}
-            ${kpiCard('Pending Dues', formatCurrency(pendingDues), `${orders.filter(o => (o.netPayable - o.amountPaid) > 0).length} unpaid bills`, 'text-rose-600')}
+            ${kpiCard('Pending Dues', formatCurrency(pendingDues), `${dueFilterCnt} unpaid bills`, 'text-rose-600')}
             ${kpiCard('Samples Active', collected, overdueCount ? `${overdueCount} TAT Overdue!` : 'All within SLA', overdueCount ? 'text-rose-600' : 'text-amber-700')}
             ${kpiCard('Reports Authorized', ready, 'Ready / Delivered', 'text-blue-700')}
           </div>
 
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 class="font-bold text-slate-900">Clinical Accession & Patient Register</h2>
-                <p class="text-xs text-slate-500">Press F3 to search • Scan Barcode in top bar • Live TAT SLA & Critical Alerts active</p>
+            <div class="p-4 border-b border-slate-100 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="font-bold text-slate-900">Clinical Accession & Patient Register</h2>
+                  <p class="text-xs text-slate-500">Press F3 to search • Scan Barcode in top bar • Live TAT SLA & Critical Alerts active</p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
+                  <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search Sample ID, Patient, Mobile..." class="w-full sm:w-64 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2" />
+                  ${readyOrders.length ? `<button id="btn-batch-print-reports" class="whitespace-nowrap px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">Batch Print (${readyOrders.length})</button>` : ''}
+                  <button data-nav="mis" class="whitespace-nowrap px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Daily MIS</button>
+                  <button data-nav="register" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">+ New Registration</button>
+                </div>
               </div>
-              <div class="flex items-center gap-2 w-full sm:w-auto flex-wrap">
-                <input id="dash-search" type="text" value="${escapeHtml(ui.search)}" placeholder="Search Sample ID, Patient, Mobile..." class="w-full sm:w-64 text-sm border border-slate-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2" />
-                ${readyOrders.length ? `<button id="btn-batch-print-reports" class="whitespace-nowrap px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold">Batch Print (${readyOrders.length})</button>` : ''}
-                <button data-nav="mis" class="whitespace-nowrap px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold">Daily MIS</button>
-                <button data-nav="register" class="whitespace-nowrap px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">+ New Registration</button>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${dashFilters.map(df => `
+                  <button type="button" data-dash-filter="${df.k}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${ui.dashFilter === df.k ? (df.k === 'CRITICAL' ? 'bg-red-600 text-white border-red-600' : 'bg-brand-600 text-white border-brand-600') : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${df.label}</button>
+                `).join('')}
               </div>
             </div>
 
@@ -2284,6 +3237,75 @@
             ${kpiCard('Net Cash in Hand', formatCurrency(netCashInHand), `Expenses: -${formatCurrency(totalExp)}`, netCashInHand >= 0 ? 'text-brand-700' : 'text-rose-600')}
           </div>
 
+          ${(() => {
+            const totalPay = Math.max(1, cash + upi + card);
+            const cashPct = Math.round((cash / totalPay) * 100);
+            const upiPct = Math.round((upi / totalPay) * 100);
+            const cardPct = Math.max(0, 100 - cashPct - upiPct);
+            const doneOrders = dayOrders.filter(o => o.status === 'Report Ready' || o.status === 'Delivered');
+            const withinSla = doneOrders.filter(o => computeTatWeb(o).mins <= 240).length;
+            const slaPct = doneOrders.length ? Math.round((withinSla / doneOrders.length) * 100) : 100;
+            const outsourcedCnt = dayOrders.filter(o => Boolean(o.outsourceLab)).length;
+            const inHouseCnt = Math.max(0, dayOrders.length - outsourcedCnt);
+            const deptMap = {};
+            dayOrders.forEach(o => {
+              resolveOrderTestsWeb(lab, o.testIds).forEach(t => {
+                const dep = t.category || 'General';
+                if (!deptMap[dep]) deptMap[dep] = { count: 0, rev: 0 };
+                deptMap[dep].count += 1;
+                deptMap[dep].rev += Number(t.price || 0);
+              });
+            });
+            const topDepts = Object.entries(deptMap).sort((a, b) => b[1].count - a[1].count).slice(0, 6);
+            const maxDeptCnt = Math.max(1, ...(topDepts.map(d => d[1].count)));
+            return `
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-sm">Payment Mix &amp; SLA Adherence</h3>
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-brand-50 text-brand-800 border border-brand-200 font-semibold">${slaPct}% On-Time (&le;4h)</span>
+                  </div>
+                  <div class="space-y-2 text-xs">
+                    <div>
+                      <div class="flex justify-between font-semibold text-slate-700 mb-1"><span>Cash (${cashPct}%)</span><span>${formatCurrency(cash)}</span></div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-2 bg-emerald-600 rounded-full" style="width:${cashPct}%"></div></div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between font-semibold text-slate-700 mb-1"><span>UPI (${upiPct}%)</span><span>${formatCurrency(upi)}</span></div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-2 bg-blue-600 rounded-full" style="width:${upiPct}%"></div></div>
+                    </div>
+                    <div>
+                      <div class="flex justify-between font-semibold text-slate-700 mb-1"><span>Card (${cardPct}%)</span><span>${formatCurrency(card)}</span></div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-2 bg-purple-600 rounded-full" style="width:${cardPct}%"></div></div>
+                    </div>
+                  </div>
+                  <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                    <span>In-House Tests: <b>${inHouseCnt}</b> cases</span>
+                    <span>Outsourced (B2B): <b class="text-purple-700">${outsourcedCnt}</b> cases</span>
+                  </div>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-sm">Top Departments by Volume &amp; Value</h3>
+                    <span class="text-xs text-slate-500">Top ${topDepts.length} Depts</span>
+                  </div>
+                  ${topDepts.length ? topDepts.map(([dep, st]) => {
+                    const pct = Math.max(6, Math.round((st.count / maxDeptCnt) * 100));
+                    return `
+                      <div class="text-xs">
+                        <div class="flex justify-between font-medium text-slate-700 mb-0.5">
+                          <span>${escapeHtml(dep)} (${st.count})</span>
+                          <span class="font-semibold text-slate-900">${formatCurrency(st.rev)}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-2 bg-indigo-600 rounded-full" style="width:${pct}%"></div></div>
+                      </div>
+                    `;
+                  }).join('') : `<div class="text-xs text-slate-400 py-4 text-center">No test orders recorded in this date window.</div>`}
+                </div>
+              </div>
+            `;
+          })()}
+
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-4 border-b border-slate-200 flex items-center justify-between">
               <h3 class="font-semibold text-slate-900">Patient-Wise Collection Register (${dayOrders.length} entries)</h3>
@@ -2340,9 +3362,14 @@
       function renderRegister(lab) {
         const totals = computeRegistrationTotals();
         const tq = ui.reg.testSearch.trim().toLowerCase();
-        const testsFiltered = lab.tests.filter(t =>
-          !tq || t.name.toLowerCase().includes(tq) || t.code.toLowerCase().includes(tq) || t.category.toLowerCase().includes(tq)
-        );
+        const regCats = ['ALL', ...Array.from(new Set((lab.tests || []).map(t => t.category || 'General')))];
+        if (!regCats.includes(ui.reg.testCategory)) ui.reg.testCategory = 'ALL';
+        const testsFiltered = lab.tests.filter(t => {
+          const catMatch = ui.reg.testCategory === 'ALL' || (t.category || 'General') === ui.reg.testCategory;
+          if (!catMatch) return false;
+          if (!tq) return true;
+          return t.name.toLowerCase().includes(tq) || t.code.toLowerCase().includes(tq) || (t.category || '').toLowerCase().includes(tq);
+        }).sort((a, b) => Number(Boolean(b.isPackage)) - Number(Boolean(a.isPackage)));
         const returningMatch = ui.reg.mobile.replace(/\D/g, '').length === 10
           ? lab.patients.find(p => p.mobile === ui.reg.mobile.replace(/\D/g, ''))
           : null;
@@ -2351,6 +3378,41 @@
         return `
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
             <div class="lg:col-span-2 space-y-5">
+              <!-- Health Camp Fast Bulk Billing Banner -->
+              <div class="rounded-xl border-2 p-4 shadow-sm transition-colors ${ui.reg.campMode ? 'border-emerald-500 bg-emerald-50/70' : 'border-slate-200 bg-white'}">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-slate-900 text-sm">Health Camp Mode (Fast Bulk Entry)</span>
+                      ${ui.reg.campMode ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold uppercase">Active</span>` : ''}
+                    </div>
+                    <p class="text-xs text-slate-500">${ui.reg.campMode ? 'Selected package/tests stay locked — save & immediately enter next camp patient' : 'Turn ON for medical camps, corporate drives & rapid bulk registration'}</p>
+                  </div>
+                  <button id="btn-toggle-camp-mode" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-bold border ${ui.reg.campMode ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200'}">
+                    ${ui.reg.campMode ? 'Camp Mode: ON' : 'Enable Camp Mode'}
+                  </button>
+                </div>
+                ${ui.reg.campMode ? `
+                  <div class="mt-3 pt-3 border-t border-emerald-200 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+                      <div>
+                        <label class="block text-[11px] font-semibold text-emerald-800 mb-1">Camp Name / Venue</label>
+                        <input id="reg-camp-name" type="text" value="${escapeHtml(ui.reg.campName)}" placeholder="Community Health Camp" class="w-full border border-emerald-300 rounded-lg px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2" />
+                      </div>
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 sm:pt-4">
+                        <button id="btn-toggle-free-camp" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${ui.reg.freeCamp ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-emerald-800 border-emerald-300 hover:bg-emerald-50'}">
+                          ${ui.reg.freeCamp ? '✓ Free / Sponsored (100% Off)' : 'Free / Sponsored (100% Off)'}
+                        </button>
+                        <span class="px-3 py-1 rounded-full bg-white border border-emerald-500 text-emerald-800 text-xs font-bold">
+                          Camp: ${ui.reg.campCount} pts • ${formatCurrency(ui.reg.campTotalBilled)}
+                        </span>
+                      </div>
+                    </div>
+                    ${ui.reg.lastCampSaved ? `<div class="text-xs font-semibold text-emerald-800">✓ Saved: ${escapeHtml(ui.reg.lastCampSaved)} — ready for next patient!</div>` : ''}
+                  </div>
+                ` : ''}
+              </div>
+
               <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
                 <div class="flex items-center justify-between mb-4">
                   <div>
@@ -2418,24 +3480,44 @@
                   <input id="reg-test-search" type="text" value="${escapeHtml(ui.reg.testSearch)}" placeholder="Search CBC, LFT, Thyroid, Package..." class="w-full sm:w-64 border border-slate-300 rounded-lg px-3 py-1.5 text-sm" />
                 </div>
 
+                <div class="flex items-center gap-1.5 flex-wrap mb-3 pb-2.5 border-b border-slate-100">
+                  ${regCats.map(cat => {
+                    const cnt = cat === 'ALL' ? lab.tests.length : lab.tests.filter(t => (t.category || 'General') === cat).length;
+                    const active = ui.reg.testCategory === cat;
+                    return `<button type="button" data-reg-cat="${escapeHtml(cat)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${cat === 'ALL' ? 'All' : escapeHtml(cat)} (${cnt})</button>`;
+                  }).join('')}
+                </div>
+
                 <div class="flex items-center gap-1.5 flex-wrap mb-3 pb-3 border-b border-slate-100">
                   <span class="text-[11px] font-semibold uppercase text-slate-400">Quick Pick:</span>
                   ${lab.tests.slice(0, 8).map(t => {
                     const active = ui.reg.selectedTests.includes(t.id);
-                    return `<button type="button" data-toggle-test="${t.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${active ? 'bg-brand-600 text-white border-brand-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${escapeHtml(t.code)} • ${formatCurrency(t.price)}</button>`;
+                    return `<button type="button" data-toggle-test="${t.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${active ? 'bg-brand-600 text-white border-brand-600' : (t.isPackage ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100')}">${t.isPackage ? '★ ' : ''}${escapeHtml(t.code)} • ${formatCurrency(t.price)}</button>`;
                   }).join('')}
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-1">
                   ${testsFiltered.map(t => {
                     const checked = ui.reg.selectedTests.includes(t.id);
+                    const bundled = Array.isArray(t.includedTests) ? t.includedTests : (Array.isArray(t.includedTestIds) ? t.includedTestIds : []);
+                    const regSum = bundled.reduce((s, cid) => {
+                      const c = lab.tests.find(x => x.id === cid);
+                      return s + (c ? Number(c.price || 0) : 0);
+                    }, 0);
+                    const saveAmt = t.isPackage && regSum > t.price ? (regSum - t.price) : 0;
                     return `
                       <label data-toggle-test="${t.id}" class="cursor-pointer flex items-start justify-between gap-2 p-3 rounded-xl border transition-colors ${checked ? 'border-brand-600 bg-brand-50/70' : 'border-slate-200 hover:bg-slate-50'}">
                         <div class="flex items-start gap-2.5">
                           <input type="checkbox" ${checked ? 'checked' : ''} class="mt-1 accent-brand-600 pointer-events-none" />
                           <div>
-                            <div class="text-sm font-semibold text-slate-900">${escapeHtml(t.name)}</div>
-                            <div class="text-xs text-slate-500">${escapeHtml(t.code)} • <span class="px-1.5 py-0.5 rounded ${tubeBadgeClass(t.tube)}">${escapeHtml(t.tube)}</span></div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                              <span class="text-sm font-semibold text-slate-900">${escapeHtml(t.name)}</span>
+                              ${t.isPackage ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">PACKAGE</span>` : ''}
+                            </div>
+                            <div class="text-xs text-slate-500">
+                              ${escapeHtml(t.code)} • <span class="px-1.5 py-0.5 rounded ${tubeBadgeClass(t.tube)}">${escapeHtml(t.tube)}</span>
+                              ${t.isPackage && bundled.length ? `<span class="ml-1 text-emerald-700 font-semibold">${bundled.length} tests${saveAmt > 0 ? ` • Save ${formatCurrency(saveAmt)}` : ''}</span>` : ''}
+                            </div>
                           </div>
                         </div>
                         <div class="text-sm font-bold text-slate-900">${formatCurrency(t.price)}</div>
@@ -2501,8 +3583,8 @@
                 </div>
               </div>
 
-              <button id="btn-submit-order" type="button" class="w-full mt-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm">
-                Save Bill & Print Receipt / Labels
+              <button id="btn-submit-order" type="button" class="w-full mt-5 py-2.5 rounded-xl ${ui.reg.campMode ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700'} text-white font-bold text-sm shadow-sm">
+                ${ui.reg.campMode ? `Save & Next Camp Patient (#${ui.reg.campCount + 1})` : 'Save Bill & Print Receipt / Labels'}
               </button>
             </div>
           </div>
@@ -2674,9 +3756,8 @@
                 </div>
               </div>
 
-              ${order.testIds.map(tid => {
-                const test = lab.tests.find(x => x.id === tid);
-                if (!test) return '';
+              ${resolveOrderTestsWeb(lab, order.testIds).map(test => {
+                const tid = test.id;
                 const existing = (order.results && order.results[tid]) || { values: {}, notes: '' };
                 const computed = runAutoCalculations(test.code, existing.values || {}, ui.resultOverrides[tid]);
                 const isCulture = isCultureTestWeb(test);
@@ -2689,7 +3770,7 @@
                         <p class="text-[11px] text-slate-500">${escapeHtml(test.category)} • Sample: ${escapeHtml(test.tube)}</p>
                       </div>
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        ${['LFT', 'LIPID', 'CBC'].includes(test.code) ? `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 font-semibold">Auto-Calc ON</span>` : ''}
+                        ${['LFT', 'LIPID', 'CBC', 'KFT', 'RFT', 'HBA1C', 'IRON', 'PT-INR', 'PT_INR', 'MICROALB', 'UPCR'].includes(test.code) ? `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-50 text-brand-700 border border-brand-200 font-semibold">Auto-Calc ON</span>` : ''}
                         ${isCulture ? `
                           <button data-culture-preset="sterile" data-preset-test="${tid}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold">Preset: Sterile (48h)</button>
                           <button data-culture-preset="ecoli" data-preset-test="${tid}" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-semibold">Preset: E. coli + Antibiogram</button>
@@ -2804,74 +3885,308 @@
       }
 
       function renderDoctors(lab) {
+        const periodInfo = getDoctorPeriodInfoWeb(ui.docPeriod || 'this_month');
+        const periodOrders = (lab.orders || []).filter(o => o.createdAt >= periodInfo.fromTs && o.createdAt <= periodInfo.toTs);
+        const periodSettlements = (lab.settlements || []).filter(st => {
+          const ts = settlementTimestampWeb(st);
+          return ts >= periodInfo.fromTs && ts <= periodInfo.toTs;
+        });
+        let totalEarned = 0, totalPending = 0;
+        const rows = (lab.doctors || []).map(d => {
+          const docOrders = periodOrders.filter(o => o.doctorId === d.id);
+          const docSettlements = periodSettlements.filter(st => st.doctorId === d.id);
+          const billing = docOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+          const earned = docOrders.reduce((s, o) => s + doctorCommissionForOrder(lab, o), 0);
+          const settled = docSettlements.reduce((s, st) => s + Number(st.amount || 0), 0);
+          const unpaid = Math.max(0, earned - settled);
+          totalEarned += earned;
+          totalPending += unpaid;
+          return { d, docOrders, docSettlements, billing, earned, settled, unpaid };
+        });
+
         return `
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-              <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                <div>
-                  <h2 class="font-semibold text-slate-900">Doctor Referral & Commission Ledger</h2>
-                  <p class="text-xs text-slate-500">Track referred patients, billing generated, and commission payouts</p>
-                </div>
+          <div class="space-y-5">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-slate-900">Doctor Referral Ledger &amp; Commission Statements</h2>
+                <p class="text-xs text-slate-500">Filter by statement period, record payout vouchers, print monthly PDF statements, or share on WhatsApp</p>
               </div>
-              <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                  <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-                    <tr>
-                      <th class="px-4 py-3">Doctor & Clinic</th>
-                      <th class="px-4 py-3">Rate</th>
-                      <th class="px-4 py-3">Referrals</th>
-                      <th class="px-4 py-3">Billing</th>
-                      <th class="px-4 py-3">Earned / Settled</th>
-                      <th class="px-4 py-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    ${lab.doctors.map(d => {
-                      const docOrders = lab.orders.filter(o => o.doctorId === d.id);
-                      const billing = docOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
-                      const earned = docOrders.reduce((s, o) => s + doctorCommissionForOrder(lab, o), 0);
-                      const settled = lab.settlements.filter(st => st.doctorId === d.id).reduce((s, st) => s + Number(st.amount || 0), 0);
-                      const unpaid = Math.max(0, earned - settled);
-                      return `
-                        <tr>
-                          <td class="px-4 py-3">
-                            <div class="font-semibold text-slate-900">${escapeHtml(d.name)}</div>
-                            <div class="text-xs text-slate-500">${escapeHtml(d.degree)} • ${escapeHtml(d.clinic)}</div>
-                          </td>
-                          <td class="px-4 py-3 text-xs font-medium">${d.commissionType === 'percent' ? d.commissionValue + '%' : formatCurrency(d.commissionValue) + '/case'}</td>
-                          <td class="px-4 py-3 font-medium">${docOrders.length}</td>
-                          <td class="px-4 py-3">${formatCurrency(billing)}</td>
-                          <td class="px-4 py-3">
-                            <div class="font-semibold text-slate-900">${formatCurrency(earned)}</div>
-                            <div class="text-xs ${unpaid > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">${unpaid > 0 ? 'Unpaid: ' + formatCurrency(unpaid) : 'All Settled'}</div>
-                          </td>
-                          <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
-                            ${unpaid > 0 ? `<button data-settle-doc="${d.id}" data-settle-amt="${unpaid}" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">Mark Paid</button>` : ''}
-                            ${d.id !== 'd_self' ? `<button data-del-doc="${d.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs">Del</button>` : ''}
-                          </td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${[
+                  { k: 'this_month', l: 'This Month' },
+                  { k: 'last_month', l: 'Last Month' },
+                  { k: 'last_30', l: 'Last 30 Days' },
+                  { k: 'all', l: 'All Time' }
+                ].map(p => `<button type="button" data-doc-period="${p.k}" class="px-3 py-1.5 rounded-full text-xs font-semibold border ${periodInfo.key === p.k ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${p.l}</button>`).join('')}
               </div>
             </div>
 
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
-              <h3 class="font-semibold text-slate-900 mb-3">Add Referring Doctor</h3>
-              <form id="form-add-doc" class="space-y-3 text-sm">
-                <input name="name" required placeholder="Doctor Name (e.g. Dr. K. Mehta)" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-                <input name="degree" placeholder="Degree (e.g. MBBS, MD)" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-                <input name="clinic" placeholder="Clinic / Hospital Name" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
-                <div class="grid grid-cols-2 gap-2">
-                  <select name="commissionType" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
-                    <option value="percent">% of Bill</option>
-                    <option value="fixed">Fixed ₹</option>
-                  </select>
-                  <input name="commissionValue" type="number" min="0" value="15" class="border border-slate-300 rounded-lg px-3 py-2" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Commission Earned (${escapeHtml(periodInfo.label)})</div>
+                <div class="text-2xl font-extrabold text-brand-800 mt-1">${formatCurrency(totalEarned)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${rows.filter(r => r.docOrders.length > 0).length} active referring doctors</div>
+              </div>
+              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <div class="text-xs font-semibold text-slate-500 uppercase">Pending Payout (${escapeHtml(periodInfo.label)})</div>
+                <div class="text-2xl font-extrabold ${totalPending > 0 ? 'text-amber-700' : 'text-emerald-700'} mt-1">${formatCurrency(totalPending)}</div>
+                <div class="text-xs text-slate-500 mt-0.5">${periodSettlements.length} payout voucher(s) recorded</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div class="lg:col-span-2 space-y-5">
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                      <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                        <tr>
+                          <th class="px-4 py-3">Doctor &amp; Clinic</th>
+                          <th class="px-4 py-3">Rate</th>
+                          <th class="px-4 py-3">Referrals</th>
+                          <th class="px-4 py-3">Billing</th>
+                          <th class="px-4 py-3">Earned / Unpaid</th>
+                          <th class="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        ${rows.map(({ d, docOrders, docSettlements, billing, earned, settled, unpaid }) => `
+                          <tr>
+                            <td class="px-4 py-3">
+                              <div class="font-semibold text-slate-900">${escapeHtml(d.name)}</div>
+                              <div class="text-xs text-slate-500">${escapeHtml(d.degree || '')} • ${escapeHtml(d.clinic || '')}${d.phone ? ` • ${escapeHtml(d.phone)}` : ''}</div>
+                            </td>
+                            <td class="px-4 py-3 text-xs font-medium">${d.commissionType === 'percent' ? d.commissionValue + '%' : formatCurrency(d.commissionValue) + '/case'}</td>
+                            <td class="px-4 py-3 font-medium">${docOrders.length}</td>
+                            <td class="px-4 py-3">${formatCurrency(billing)}</td>
+                            <td class="px-4 py-3">
+                              <div class="font-semibold text-slate-900">${formatCurrency(earned)}</div>
+                              <div class="text-xs ${unpaid > 0 ? 'text-rose-600 font-semibold' : 'text-emerald-600'}">${unpaid > 0 ? 'Unpaid: ' + formatCurrency(unpaid) : (settled > 0 ? 'All Settled' : '₹0 Due')}</div>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                              ${unpaid > 0 ? `<button data-open-settle-doc="${d.id}" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Settle Payout</button>` : ''}
+                              <button data-print-doc-stmt="${d.id}" class="px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold">PDF Statement</button>
+                              <a href="${buildWhatsAppDoctorStatementUrl(lab, d, docOrders, docSettlements, periodInfo.label)}" target="_blank" rel="noopener" class="inline-block px-2.5 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold">WhatsApp</a>
+                              ${d.id !== 'd_self' ? `<button data-del-doc="${d.id}" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs">Del</button>` : ''}
+                            </td>
+                          </tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-                <button type="submit" class="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Add Doctor</button>
-              </form>
+
+                <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                  <h3 class="font-semibold text-slate-900 text-sm mb-3">Commission Settlement Vouchers (${escapeHtml(periodInfo.label)})</h3>
+                  ${periodSettlements.length ? `
+                    <div class="divide-y divide-slate-100">
+                      ${periodSettlements.slice().reverse().slice(0, 15).map(s => {
+                        const doc = lab.doctors.find(x => x.id === s.doctorId);
+                        return `
+                          <div class="py-2.5 flex items-center justify-between text-xs gap-2">
+                            <div>
+                              <div class="font-semibold text-slate-900">${escapeHtml(doc ? doc.name : 'Doctor')}</div>
+                              <div class="text-slate-500">${s.settledAt ? formatDateTime(s.settledAt) : escapeHtml(s.date || '')} • ${escapeHtml(s.note || 'Commission payout voucher')}</div>
+                            </div>
+                            <span class="font-bold text-emerald-700 text-sm">${formatCurrency(s.amount)}</span>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : `<div class="text-xs text-slate-400">No settlement vouchers recorded in ${escapeHtml(periodInfo.label)}.</div>`}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
+                <h3 class="font-semibold text-slate-900 mb-3">Add Referring Doctor</h3>
+                <form id="form-add-doc" class="space-y-3 text-sm">
+                  <input name="name" required placeholder="Doctor Name (e.g. Dr. K. Mehta)" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                  <input name="degree" placeholder="Degree (e.g. MBBS, MD)" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                  <input name="clinic" placeholder="Clinic / Hospital Name" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                  <input name="phone" type="tel" maxlength="10" placeholder="WhatsApp / Mobile (10-digit)" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                  <div class="grid grid-cols-2 gap-2">
+                    <select name="commissionType" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                      <option value="percent">% of Bill</option>
+                      <option value="fixed">Fixed ₹</option>
+                    </select>
+                    <input name="commissionValue" type="number" min="0" value="15" class="border border-slate-300 rounded-lg px-3 py-2" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-semibold">Add Doctor</button>
+                </form>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function evaluateWestgardWeb(log) {
+        const obs = Number(log.observed);
+        const mean = Number(log.mean);
+        const sd = Math.max(0.0001, Number(log.sd || 1));
+        const z = (obs - mean) / sd;
+        const absZ = Math.abs(z);
+        if (absZ >= 3.0) return { z, status: 'REJECT', rule: '1-3s', cls: 'bg-rose-100 text-rose-800 border-rose-300' };
+        if (absZ >= 2.0) return { z, status: 'WARN', rule: '1-2s', cls: 'bg-amber-100 text-amber-800 border-amber-300' };
+        return { z, status: 'PASS', rule: 'In Control', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' };
+      }
+
+      function buildLeveyJenningsSvg(logs) {
+        if (!logs || !logs.length) return '';
+        const pts = logs.slice(-20);
+        const w = 640, h = 190, padL = 42, padR = 24, padT = 18, padB = 26;
+        const plotH = h - padT - padB;
+        const plotW = w - padL - padR;
+        const mapZ = (zVal) => {
+          const clamped = Math.max(-3.6, Math.min(3.6, zVal));
+          return padT + ((3.6 - clamped) / 7.2) * plotH;
+        };
+        const mapX = (i) => pts.length === 1 ? padL + plotW / 2 : padL + (plotW * i) / (pts.length - 1);
+        const y0 = mapZ(0), yP1 = mapZ(1), yM1 = mapZ(-1), yP2 = mapZ(2), yM2 = mapZ(-2), yP3 = mapZ(3), yM3 = mapZ(-3);
+
+        const coords = pts.map((l, i) => {
+          const ev = evaluateWestgardWeb(l);
+          return { x: mapX(i), y: mapZ(ev.z), l, ev };
+        });
+        const poly = coords.length > 1
+          ? `<polyline fill="none" stroke="#0f172a" stroke-width="2" points="${coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')}" />`
+          : '';
+        const dots = coords.map(c => {
+          const fill = c.ev.status === 'REJECT' ? '#e11d48' : (c.ev.status === 'WARN' ? '#d97706' : '#059669');
+          return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${fill}" stroke="#ffffff" stroke-width="1.5" />
+            <text x="${c.x.toFixed(1)}" y="${h - 6}" text-anchor="middle" font-size="8.5" fill="#64748b">${escapeHtml(String(c.l.date || '').slice(5))}</text>`;
+        }).join('');
+
+        return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-40 bg-slate-50 rounded-lg border border-slate-200" xmlns="http://www.w3.org/2000/svg">
+          <rect x="${padL}" y="${yP1.toFixed(1)}" width="${plotW}" height="${(yM1 - yP1).toFixed(1)}" fill="#dcfce7" opacity="0.6" />
+          <line x1="${padL}" y1="${yP3.toFixed(1)}" x2="${w - padR}" y2="${yP3.toFixed(1)}" stroke="#e11d48" stroke-dasharray="4,3" />
+          <line x1="${padL}" y1="${yM3.toFixed(1)}" x2="${w - padR}" y2="${yM3.toFixed(1)}" stroke="#e11d48" stroke-dasharray="4,3" />
+          <line x1="${padL}" y1="${yP2.toFixed(1)}" x2="${w - padR}" y2="${yP2.toFixed(1)}" stroke="#f59e0b" stroke-dasharray="3,3" />
+          <line x1="${padL}" y1="${yM2.toFixed(1)}" x2="${w - padR}" y2="${yM2.toFixed(1)}" stroke="#f59e0b" stroke-dasharray="3,3" />
+          <line x1="${padL}" y1="${y0.toFixed(1)}" x2="${w - padR}" y2="${y0.toFixed(1)}" stroke="#0d9488" stroke-width="1.5" />
+          <text x="6" y="${(yP3 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">+3SD</text>
+          <text x="6" y="${(yP2 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#b45309">+2SD</text>
+          <text x="6" y="${(y0 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#0f766e">Mean</text>
+          <text x="6" y="${(yM2 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#b45309">-2SD</text>
+          <text x="6" y="${(yM3 + 3).toFixed(1)}" font-size="9" font-weight="700" fill="#e11d48">-3SD</text>
+          ${poly}${dots}
+        </svg>`;
+      }
+
+      function renderQualityControl(lab) {
+        const logs = (lab.qcLogs || []).slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const analyzers = ['ALL', ...Array.from(new Set(logs.map(l => l.analyzer || 'Analyzer')))];
+        const filtered = logs.filter(l => ui.qcAnalyzerFilter === 'ALL' || l.analyzer === ui.qcAnalyzerFilter);
+        const passCnt = filtered.filter(l => evaluateWestgardWeb(l).status === 'PASS').length;
+        const warnCnt = filtered.filter(l => evaluateWestgardWeb(l).status === 'WARN').length;
+        const rejCnt = filtered.filter(l => evaluateWestgardWeb(l).status === 'REJECT').length;
+
+        return `
+          <div class="space-y-5">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-slate-900">Daily Internal Quality Control (IQC) &amp; Levey-Jennings Charts</h2>
+                <p class="text-xs text-slate-500">NABL ISO-15189 Westgard Rule Verification (1-2s Warning, 1-3s Rejection) across Hematology, Biochemistry &amp; CLIA Analyzers</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-print-qc" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Print NABL QC Log</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              ${kpiCard('Total IQC Runs', filtered.length, ui.qcAnalyzerFilter === 'ALL' ? 'All Analyzers' : ui.qcAnalyzerFilter, 'text-slate-900')}
+              ${kpiCard('In Control (Pass)', passCnt, 'Within ±2 SD', 'text-emerald-700')}
+              ${kpiCard('1-2s Warnings', warnCnt, 'Monitor repeat run', 'text-amber-700')}
+              ${kpiCard('1-3s Rejections', rejCnt, rejCnt ? 'Recalibration needed' : 'Zero rejections', rejCnt ? 'text-rose-600' : 'text-emerald-700')}
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-900 text-sm">Levey-Jennings Z-Score Chart (Mean ±3 SD)</h3>
+                <div class="flex flex-wrap gap-1.5">
+                  ${analyzers.map(an => `
+                    <button type="button" data-qc-analyzer="${escapeHtml(an)}" class="px-2.5 py-1 rounded-full text-xs font-semibold border ${ui.qcAnalyzerFilter === an ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${an === 'ALL' ? 'All Analyzers' : escapeHtml(an)}</button>
+                  `).join('')}
+                </div>
+              </div>
+              ${filtered.length ? buildLeveyJenningsSvg(filtered.slice().reverse()) : `<div class="p-6 text-center text-xs text-slate-400 bg-slate-50 rounded-lg">No IQC runs logged yet. Add a QC run on the right.</div>`}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-200 font-semibold text-slate-900 text-sm">Analyzer QC Run History (${filtered.length})</div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs text-left">
+                    <thead class="bg-slate-50 text-slate-600 uppercase border-b border-slate-200">
+                      <tr>
+                        <th class="px-3 py-2.5">Date &amp; Analyzer</th>
+                        <th class="px-3 py-2.5">Parameter &amp; Level</th>
+                        <th class="px-3 py-2.5 text-right">Obs / Target</th>
+                        <th class="px-3 py-2.5 text-right">Z-Score</th>
+                        <th class="px-3 py-2.5">Westgard</th>
+                        <th class="px-3 py-2.5 text-right">Del</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${filtered.length ? filtered.map(l => {
+                        const ev = evaluateWestgardWeb(l);
+                        return `
+                          <tr class="hover:bg-slate-50/70">
+                            <td class="px-3 py-2.5"><div class="font-semibold text-slate-900">${escapeHtml(l.analyzer)}</div><div class="text-[11px] text-slate-500">${escapeHtml(l.date)} • ${escapeHtml(l.operator || 'QC Tech')}</div></td>
+                            <td class="px-3 py-2.5"><div class="font-semibold text-slate-800">${escapeHtml(l.analyte)}</div><div class="text-[11px] text-slate-500">${escapeHtml(l.level || 'Level 1')} • Lot: ${escapeHtml(l.lot || '—')}</div></td>
+                            <td class="px-3 py-2.5 text-right"><b>${escapeHtml(l.observed)}</b><div class="text-[11px] text-slate-500">${escapeHtml(l.mean)} ± ${escapeHtml(l.sd)}</div></td>
+                            <td class="px-3 py-2.5 text-right font-mono font-bold">${ev.z >= 0 ? '+' : ''}${ev.z.toFixed(2)}</td>
+                            <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded-full border font-bold ${ev.cls}">${ev.status} (${ev.rule})</span></td>
+                            <td class="px-3 py-2.5 text-right"><button data-del-qc="${l.id}" class="text-rose-600 hover:bg-rose-50 px-2 py-1 rounded">✕</button></td>
+                          </tr>
+                        `;
+                      }).join('') : `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No IQC logs for selected analyzer.</td></tr>`}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm h-fit">
+                <h3 class="font-semibold text-slate-900 mb-3">Log Daily IQC Run</h3>
+                <form id="form-add-qc" class="space-y-3 text-sm">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Analyzer / Instrument *</label>
+                    <input name="analyzer" required value="Mindray BC-6800 (Hematology)" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Analyte *</label>
+                      <input name="analyte" required placeholder="e.g. Hemoglobin" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Control Level</label>
+                      <select name="level" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white">
+                        <option value="Level 1 Normal">Level 1 Normal</option>
+                        <option value="Level 2 Pathologic">Level 2 Pathologic</option>
+                        <option value="Level 3 High">Level 3 High</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Observed *</label>
+                      <input name="observed" type="number" step="any" required placeholder="13.4" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-bold" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Target Mean *</label>
+                      <input name="mean" type="number" step="any" required placeholder="13.5" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 mb-1">Target SD *</label>
+                      <input name="sd" type="number" step="any" required placeholder="0.3" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input name="lot" placeholder="Lot # (e.g. QC-24B)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                    <input name="operator" placeholder="Operator Name" value="Lab QC" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs" />
+                  </div>
+                  <button type="submit" class="w-full py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Record IQC Reading</button>
+                </form>
+              </div>
             </div>
           </div>
         `;
@@ -2881,43 +4196,78 @@
         const cashCollected = lab.orders.filter(o => o.paymentMode === 'Cash').reduce((s, o) => s + Number(o.amountPaid || 0), 0);
         const totalExp = lab.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
         const netCash = cashCollected - totalExp;
+        const opsCats = ['ALL', ...Array.from(new Set((lab.tests || []).map(t => t.category || 'General')))];
+        if (!opsCats.includes(ui.opsCategory)) ui.opsCategory = 'ALL';
+        const oq = (ui.opsSearch || '').trim().toLowerCase();
+        const filteredTests = lab.tests.filter(t => {
+          const catOk = ui.opsCategory === 'ALL' || (t.category || 'General') === ui.opsCategory;
+          if (!catOk) return false;
+          if (!oq) return true;
+          return t.name.toLowerCase().includes(oq) || t.code.toLowerCase().includes(oq) || (t.category || '').toLowerCase().includes(oq);
+        }).slice().sort((a, b) => Number(Boolean(b.isPackage)) - Number(Boolean(a.isPackage)));
+        const existingIds = new Set((lab.tests || []).map(t => t.id));
+        const missingDefaultCount = DEFAULT_TESTS.filter(d => !existingIds.has(d.id)).length;
 
         return `
           <div class="space-y-6">
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
                 <div>
-                  <h2 class="font-semibold text-slate-900">Test Master Directory</h2>
-                  <p class="text-xs text-slate-500">Edit prices, tubes, or add new pathology tests</p>
+                  <h2 class="font-semibold text-slate-900">Test Master &amp; Health Packages (${lab.tests.length} Tests)</h2>
+                  <p class="text-xs text-slate-500">Edit prices, tubes, footnotes, build combo health packages, or sync full 55+ test catalog</p>
                 </div>
-                <button id="btn-add-test-modal" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ Add Custom Test</button>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <input id="ops-test-search" type="text" value="${escapeHtml(ui.opsSearch || '')}" placeholder="Filter test catalog..." class="w-48 border border-slate-300 rounded-lg px-3 py-1.5 text-xs" />
+                  <button id="btn-sync-catalog" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold">Sync 55+ Tests${missingDefaultCount ? ` (+${missingDefaultCount})` : ''}</button>
+                  <button id="btn-build-pkg-modal" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">+ Build Health Package</button>
+                  <button id="btn-add-test-modal" class="px-3.5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ Add Custom Test</button>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap mb-4 pb-2.5 border-b border-slate-100">
+                ${opsCats.map(cat => {
+                  const cnt = cat === 'ALL' ? lab.tests.length : lab.tests.filter(t => (t.category || 'General') === cat).length;
+                  return `<button type="button" data-ops-cat="${escapeHtml(cat)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${ui.opsCategory === cat ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${cat === 'ALL' ? 'All' : escapeHtml(cat)} (${cnt})</button>`;
+                }).join('')}
               </div>
               <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                   <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                     <tr>
                       <th class="px-3 py-2.5">Code</th>
-                      <th class="px-3 py-2.5">Test Name</th>
+                      <th class="px-3 py-2.5">Test / Package Name</th>
                       <th class="px-3 py-2.5">Tube</th>
                       <th class="px-3 py-2.5">Price (₹)</th>
                       <th class="px-3 py-2.5 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
-                    ${lab.tests.map(t => `
+                    ${filteredTests.map(t => {
+                      const bundled = Array.isArray(t.includedTests) ? t.includedTests : (Array.isArray(t.includedTestIds) ? t.includedTestIds : []);
+                      const bundledCodes = bundled.map(cid => (lab.tests.find(x => x.id === cid) || {}).code).filter(Boolean);
+                      const regularSum = bundled.reduce((s, cid) => s + Number((lab.tests.find(x => x.id === cid) || {}).price || 0), 0);
+                      const savings = t.isPackage && regularSum > t.price ? (regularSum - t.price) : 0;
+                      return `
                       <tr>
                         <td class="px-3 py-2.5 font-mono text-xs font-semibold">${escapeHtml(t.code)}</td>
-                        <td class="px-3 py-2.5 font-medium text-slate-900">${escapeHtml(t.name)} <span class="text-xs text-slate-400">(${t.params.length} params)</span></td>
+                        <td class="px-3 py-2.5 font-medium text-slate-900">
+                          <div class="flex items-center gap-1.5 flex-wrap">
+                            <span>${escapeHtml(t.name)}</span>
+                            ${t.isPackage ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">PACKAGE</span>` : `<span class="text-xs text-slate-400">(${(t.params || []).length} params)</span>`}
+                          </div>
+                          ${t.isPackage && bundledCodes.length ? `<div class="text-[11px] text-emerald-700 mt-0.5">Includes: ${escapeHtml(bundledCodes.join(' + '))}${savings > 0 ? ` • Save ${formatCurrency(savings)}` : ''}</div>` : ''}
+                        </td>
                         <td class="px-3 py-2.5"><span class="text-xs px-2 py-0.5 rounded ${tubeBadgeClass(t.tube)}">${escapeHtml(t.tube)}</span></td>
                         <td class="px-3 py-2.5">
                           <input data-edit-price="${t.id}" type="number" min="0" value="${t.price}" class="w-24 border border-slate-300 rounded px-2 py-1 text-sm" />
                         </td>
                         <td class="px-3 py-2.5 text-right whitespace-nowrap space-x-1">
-                          <button data-edit-footnote="${t.id}" class="text-xs px-2 py-1 rounded ${getEffectiveFootnoteWeb(t) ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} font-medium" title="Edit Clinical Report Footnote">Footnote${getEffectiveFootnoteWeb(t) ? ' ✓' : ''}</button>
+                          ${t.isPackage
+                            ? `<button data-edit-pkg="${t.id}" class="text-xs px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 font-semibold">Edit Package</button>`
+                            : `<button data-edit-footnote="${t.id}" class="text-xs px-2 py-1 rounded ${getEffectiveFootnoteWeb(t) ? 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'} font-medium" title="Edit Clinical Report Footnote">Footnote${getEffectiveFootnoteWeb(t) ? ' ✓' : ''}</button>`}
                           <button data-del-test="${t.id}" class="text-xs px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-600">Delete</button>
                         </td>
                       </tr>
-                    `).join('')}
+                    `;}).join('')}
                   </tbody>
                 </table>
               </div>
@@ -3163,6 +4513,7 @@
             { k: 'dues', label: 'Due Collection Desk' },
             { k: 'samples', label: 'Phlebotomy & Sample Vials' },
             { k: 'results', label: 'Result Entry Workbench' },
+            { k: 'qc', label: 'Daily IQC & Westgard Control Charts' },
             { k: 'patients', label: 'Patients & Clinical Trend Graphs' },
             { k: 'mis', label: 'Daily Collection & MIS Cash Register' },
             { k: 'doctors', label: 'Doctor Referrals & Commission' },
@@ -3689,19 +5040,33 @@
           if (!o) return '';
           const collectedLog = (o.statusLog || []).find(l => l.status === 'Sample Collected');
           const readyLog = (o.statusLog || []).find(l => l.status === 'Report Ready');
+          const th = ui.reportTheme || 'teal';
+          const hdrBorderCls = th === 'navy' ? 'border-indigo-700' : (th === 'mono' ? 'border-slate-800' : 'border-brand-700');
+          const hdrTitleCls = th === 'navy' ? 'text-indigo-900' : (th === 'mono' ? 'text-slate-900' : 'text-brand-800');
+          const secBorderCls = th === 'navy' ? 'border-l-indigo-600' : (th === 'mono' ? 'border-l-slate-800' : 'border-l-brand-600');
+          const showWatermark = Boolean(ui.draftWatermark);
           return `
             <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-start justify-center p-4 overflow-y-auto">
               <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 my-4">
                 <div class="no-print flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
-                  <div class="flex flex-wrap items-center gap-4">
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                  <div class="flex flex-wrap items-center gap-3">
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
                       <input id="toggle-letterhead" type="checkbox" ${ui.includeLetterhead ? 'checked' : ''} class="accent-brand-600" />
-                      Lab Letterhead
+                      Letterhead
                     </label>
-                    <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
                       <input id="toggle-footnotes" type="checkbox" ${ui.includeFootnotes ? 'checked' : ''} class="accent-brand-600" />
-                      Clinical Footnotes
+                      Footnotes
                     </label>
+                    <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input id="toggle-draft-watermark" type="checkbox" ${showWatermark ? 'checked' : ''} class="accent-brand-600" />
+                      Draft Watermark
+                    </label>
+                    <select id="select-report-theme" class="border border-slate-300 rounded-lg px-2 py-1 text-xs bg-white font-medium">
+                      <option value="teal" ${th === 'teal' ? 'selected' : ''}>Theme: Clinical Teal</option>
+                      <option value="navy" ${th === 'navy' ? 'selected' : ''}>Theme: Royal Navy NABL</option>
+                      <option value="mono" ${th === 'mono' ? 'selected' : ''}>Theme: Classic Monochrome</option>
+                    </select>
                   </div>
                   <div class="flex items-center gap-2 flex-wrap">
                     <button id="btn-copy-summary" data-copy-type="report" data-copy-order="${o.id}" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold">Copy Text</button>
@@ -3711,11 +5076,16 @@
                   </div>
                 </div>
 
-                <div class="print-a4 text-sm text-slate-900">
+                <div class="print-a4 text-sm text-slate-900 relative overflow-hidden">
+                  ${showWatermark ? `
+                    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:0;">
+                      <div style="font-size:48px;font-weight:800;letter-spacing:0.15em;color:#64748b;opacity:0.13;transform:rotate(-28deg);border:4px solid #64748b;padding:8px 24px;border-radius:12px;">UNVERIFIED DRAFT</div>
+                    </div>
+                  ` : ''}
                   ${ui.includeLetterhead ? `
-                    <div class="flex items-start justify-between border-b-2 border-brand-700 pb-4 mb-4">
+                    <div class="flex items-start justify-between border-b-2 ${hdrBorderCls} pb-4 mb-4">
                       <div>
-                        <h1 class="text-2xl font-extrabold text-brand-800 tracking-tight">${escapeHtml(lab.settings.labName)}</h1>
+                        <h1 class="text-2xl font-extrabold ${hdrTitleCls} tracking-tight">${escapeHtml(lab.settings.labName)}</h1>
                         <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(lab.settings.address)}</p>
                         <p class="text-xs text-slate-600">Tel: ${escapeHtml(lab.settings.phone)} | Reg. No: ${escapeHtml(lab.settings.regNo)} | Center: ${escapeHtml(o.branch)}</p>
                       </div>
@@ -3744,13 +5114,11 @@
                   })()}
 
                   <div class="space-y-5">
-                    ${o.testIds.map(tid => {
-                      const test = lab.tests.find(x => x.id === tid);
-                      if (!test) return '';
-                      const entry = (o.results && o.results[tid]) || { values: {}, notes: '' };
+                    ${resolveOrderTestsWeb(lab, o.testIds).map(test => {
+                      const entry = (o.results && o.results[test.id]) || { values: {}, notes: '' };
                       return `
                         <div>
-                          <div class="flex items-center justify-between font-bold text-xs uppercase tracking-wider bg-slate-100 px-3 py-1.5 border-l-4 border-brand-600 mb-2">
+                          <div class="flex items-center justify-between font-bold text-xs uppercase tracking-wider bg-slate-100 px-3 py-1.5 border-l-4 ${secBorderCls} mb-2">
                             <span>${escapeHtml(test.name)}</span>
                             <span class="text-[10px] font-semibold text-slate-600">DEPT: ${escapeHtml(test.category)} • SAMPLE: ${escapeHtml(test.tube)}</span>
                           </div>
@@ -3910,10 +5278,8 @@
                         <div>Center: ${escapeHtml(o.branch)}</div>
                         <div>Date: ${formatDateTime(o.authorizedAt || o.createdAt)}</div>
                       </div>
-                      ${o.testIds.map(tid => {
-                        const test = lab.tests.find(x => x.id === tid);
-                        if (!test) return '';
-                        const entry = (o.results && o.results[tid]) || { values: {} };
+                      ${resolveOrderTestsWeb(lab, o.testIds).map(test => {
+                        const entry = (o.results && o.results[test.id]) || { values: {} };
                         return `
                           <div class="mb-3">
                             <div class="font-bold text-xs uppercase bg-slate-100 px-2.5 py-1 border-l-4 border-brand-600 mb-1">${escapeHtml(test.name)}</div>
@@ -4041,6 +5407,252 @@
           `;
         }
 
+        if (ui.modal.type === 'package-builder') {
+          const existing = ui.modal.testId ? lab.tests.find(x => x.id === ui.modal.testId) : null;
+          const individualTests = lab.tests.filter(x => !x.isPackage);
+          const draft = ui.pkgDraft || {
+            code: existing ? existing.code : 'PKG_WELLNESS',
+            name: existing ? existing.name : '',
+            price: existing ? String(existing.price) : '999',
+            selectedIds: existing ? (existing.includedTests || existing.includedTestIds || []).slice() : []
+          };
+          const regTotal = individualTests.filter(t => draft.selectedIds.includes(t.id)).reduce((s, t) => s + Number(t.price || 0), 0);
+          const pkgPrice = Number(draft.price || 0);
+          const savings = Math.max(0, regTotal - pkgPrice);
+          const savingsPct = regTotal > 0 ? Math.round((savings / regTotal) * 100) : 0;
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-xl w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 class="font-bold text-slate-900">${existing ? 'Edit Health Package' : 'Build Health Package'}</h3>
+                    <p class="text-xs text-slate-500">Bundle individual tests with flat package pricing &amp; automatic savings</p>
+                  </div>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-brand-700 mb-1.5">1-Tap Package Presets</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-pkg-preset="fever" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Fever Panel</button>
+                    <button type="button" data-pkg-preset="diabetes" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Diabetes Profile</button>
+                    <button type="button" data-pkg-preset="fullbody" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Full Body Wellness</button>
+                    <button type="button" data-pkg-preset="anc" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Antenatal (ANC)</button>
+                    <button type="button" data-pkg-preset="cardiac" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Cardiac Panel</button>
+                    <button type="button" data-pkg-preset="anemia" class="px-2.5 py-1 rounded-full border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold">Anemia Panel</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Pkg Code *</label>
+                    <input id="pkg-code-input" type="text" value="${escapeHtml(draft.code)}" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 font-mono uppercase" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Package Name *</label>
+                    <input id="pkg-name-input" type="text" value="${escapeHtml(draft.name)}" placeholder="e.g. Executive Full Body Checkup" class="w-full border border-slate-300 rounded-lg px-3 py-1.5" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-emerald-800 mb-1">Flat Package Price (₹) *</label>
+                    <input id="pkg-price-input" type="number" min="0" value="${escapeHtml(draft.price)}" class="w-full border border-emerald-300 rounded-lg px-3 py-1.5 font-bold bg-white" />
+                  </div>
+                  <div class="text-xs space-y-0.5 text-emerald-800">
+                    <div><b>${draft.selectedIds.length}</b> Tests Bundled • Regular Total: <b>${formatCurrency(regTotal)}</b></div>
+                    <div class="font-bold text-sm text-emerald-700">${savings > 0 ? `Patient Saves ${formatCurrency(savings)} (${savingsPct}% Off)` : 'Set price below regular sum to offer discount'}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="text-xs font-semibold text-slate-700 mb-1.5">Select Bundled Tests</div>
+                  <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl max-h-56 overflow-y-auto">
+                    ${individualTests.map(t => {
+                      const chk = draft.selectedIds.includes(t.id);
+                      return `
+                        <label data-pkg-toggle-test="${t.id}" class="cursor-pointer flex items-center justify-between px-3 py-2 text-xs ${chk ? 'bg-brand-50/70' : 'hover:bg-slate-50'}">
+                          <div class="flex items-center gap-2">
+                            <input type="checkbox" ${chk ? 'checked' : ''} class="accent-brand-600 pointer-events-none" />
+                            <div>
+                              <div class="font-semibold text-slate-900">${escapeHtml(t.name)}</div>
+                              <div class="text-[11px] text-slate-500">${escapeHtml(t.code)} • ${escapeHtml(t.tube)}</div>
+                            </div>
+                          </div>
+                          <span class="font-bold text-slate-800">${formatCurrency(t.price)}</span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+                  <button id="btn-save-package" data-pkg-edit-id="${existing ? existing.id : ''}" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Save Health Package</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'doctor-settle') {
+          const doc = lab.doctors.find(d => d.id === ui.modal.doctorId);
+          if (!doc) return '';
+          const periodInfo = getDoctorPeriodInfoWeb(ui.docPeriod || 'this_month');
+          const docOrders = (lab.orders || []).filter(o => o.doctorId === doc.id && o.createdAt >= periodInfo.fromTs && o.createdAt <= periodInfo.toTs);
+          const docSettlements = (lab.settlements || []).filter(st => {
+            const ts = settlementTimestampWeb(st);
+            return st.doctorId === doc.id && ts >= periodInfo.fromTs && ts <= periodInfo.toTs;
+          });
+          const earned = docOrders.reduce((s, o) => s + doctorCommissionForOrder(lab, o), 0);
+          const paid = docSettlements.reduce((s, st) => s + Number(st.amount || 0), 0);
+          const pending = Math.max(0, earned - paid);
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <div>
+                    <h3 class="font-bold text-slate-900">Record Payout Voucher</h3>
+                    <p class="text-xs text-slate-500">${escapeHtml(doc.name)} • ${escapeHtml(periodInfo.label)}</p>
+                  </div>
+                  <button id="btn-close-modal" class="px-2.5 py-1 rounded border border-slate-300 text-xs">Close</button>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 flex justify-between items-center">
+                  <span>Pending Commission (${escapeHtml(periodInfo.label)})</span>
+                  <b class="text-sm">${formatCurrency(pending)}</b>
+                </div>
+                <form id="form-doctor-settle" data-doctor-id="${doc.id}" class="space-y-3 text-sm">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Payout Amount (₹) *</label>
+                    <input name="amount" type="number" step="any" min="1" value="${Math.round(pending)}" required class="w-full border border-slate-300 rounded-lg px-3 py-2 font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
+                    <select name="mode" class="w-full border border-slate-300 rounded-lg px-3 py-2 bg-white">
+                      <option value="UPI">UPI</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Cheque">Cheque</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Voucher Ref / Note</label>
+                    <input name="note" type="text" value="${escapeHtml(periodInfo.label + ' settlement')}" class="w-full border border-slate-300 rounded-lg px-3 py-2" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">Record Payout Voucher</button>
+                </form>
+              </div>
+            </div>
+          `;
+        }
+
+        if (ui.modal.type === 'doctor-statement') {
+          const doc = lab.doctors.find(d => d.id === ui.modal.doctorId);
+          if (!doc) return '';
+          const periodInfo = getDoctorPeriodInfoWeb(ui.docPeriod || 'this_month');
+          const docOrders = (lab.orders || []).filter(o => o.doctorId === doc.id && o.createdAt >= periodInfo.fromTs && o.createdAt <= periodInfo.toTs).slice().sort((a, b) => b.createdAt - a.createdAt);
+          const docSettlements = (lab.settlements || []).filter(st => {
+            const ts = settlementTimestampWeb(st);
+            return st.doctorId === doc.id && ts >= periodInfo.fromTs && ts <= periodInfo.toTs;
+          }).slice().sort((a, b) => settlementTimestampWeb(b) - settlementTimestampWeb(a));
+          const billing = docOrders.reduce((s, o) => s + Number(o.netPayable || 0), 0);
+          const earned = docOrders.reduce((s, o) => s + doctorCommissionForOrder(lab, o), 0);
+          const paid = docSettlements.reduce((s, st) => s + Number(st.amount || 0), 0);
+          const pending = Math.max(0, earned - paid);
+          const rateLabel = doc.commissionType === 'percent' ? `${doc.commissionValue}% of Net Bill` : `${formatCurrency(doc.commissionValue)} Fixed / Referral`;
+
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-start justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 my-4">
+                <div class="no-print flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-200">
+                  <span class="font-bold text-slate-900">Doctor Referral Commission Statement (${escapeHtml(periodInfo.label)})</span>
+                  <div class="flex items-center gap-2">
+                    <a href="${buildWhatsAppDoctorStatementUrl(lab, doc, docOrders, docSettlements, periodInfo.label)}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Share on WhatsApp</a>
+                    <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Print / Save PDF (A4)</button>
+                    <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs">Close</button>
+                  </div>
+                </div>
+                <div class="print-a4 text-xs text-slate-900 space-y-4">
+                  <div class="flex justify-between items-start border-b-2 border-brand-700 pb-3">
+                    <div>
+                      <div class="text-lg font-extrabold text-brand-800">${escapeHtml(lab.settings.labName)}</div>
+                      <div class="text-slate-600">${escapeHtml(lab.settings.address)} • Ph: ${escapeHtml(lab.settings.phone)}</div>
+                    </div>
+                    <div class="px-3 py-1.5 rounded bg-brand-600 text-white font-bold uppercase text-[11px]">Commission Statement • ${escapeHtml(periodInfo.label)}</div>
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-wrap justify-between gap-3">
+                    <div>
+                      <div class="font-bold text-sm text-slate-900">${escapeHtml(doc.name)}</div>
+                      <div class="text-slate-600">${escapeHtml(doc.degree || '')} • ${escapeHtml(doc.clinic || '')}</div>
+                    </div>
+                    <div class="text-right">
+                      <div>Rate: <b>${escapeHtml(rateLabel)}</b></div>
+                      <div class="text-slate-500">Generated: ${formatDateTime(Date.now())}</div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="border border-slate-200 rounded-lg p-2.5"><div class="text-[10px] text-slate-500 uppercase font-bold">Referrals</div><div class="text-base font-bold">${docOrders.length} Cases</div></div>
+                    <div class="border border-slate-200 rounded-lg p-2.5"><div class="text-[10px] text-slate-500 uppercase font-bold">Total Billed</div><div class="text-base font-bold">${formatCurrency(billing)}</div></div>
+                    <div class="border border-slate-200 rounded-lg p-2.5"><div class="text-[10px] text-slate-500 uppercase font-bold">Commission Earned</div><div class="text-base font-bold text-brand-800">${formatCurrency(earned)}</div></div>
+                    <div class="border border-slate-200 rounded-lg p-2.5"><div class="text-[10px] text-slate-500 uppercase font-bold">Net Balance Due</div><div class="text-base font-bold ${pending > 0 ? 'text-amber-700' : 'text-emerald-700'}">${formatCurrency(pending)}</div></div>
+                  </div>
+                  <div>
+                    <h4 class="font-bold uppercase text-[11px] text-brand-800 border-l-4 border-brand-600 pl-2 mb-2">Referred Patient Breakdown</h4>
+                    <table class="w-full border-collapse">
+                      <thead>
+                        <tr class="bg-slate-100 border-b border-slate-300">
+                          <th class="py-1.5 px-2 text-left">Date</th>
+                          <th class="py-1.5 px-2 text-left">Sample ID</th>
+                          <th class="py-1.5 px-2 text-left">Patient</th>
+                          <th class="py-1.5 px-2 text-left">Tests</th>
+                          <th class="py-1.5 px-2 text-right">Net Bill</th>
+                          <th class="py-1.5 px-2 text-right">Commission</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        ${docOrders.length ? docOrders.map(o => `
+                          <tr>
+                            <td class="py-1.5 px-2">${formatDateTime(o.createdAt)}</td>
+                            <td class="py-1.5 px-2 font-mono font-bold">${escapeHtml(o.sampleId)}</td>
+                            <td class="py-1.5 px-2">${escapeHtml(fullPatientName(o))} (${o.age}Y/${escapeHtml(o.gender)})</td>
+                            <td class="py-1.5 px-2">${escapeHtml(o.testIds.map(id => (lab.tests.find(t => t.id === id) || {}).code || id).join(', '))}</td>
+                            <td class="py-1.5 px-2 text-right">${formatCurrency(o.netPayable)}</td>
+                            <td class="py-1.5 px-2 text-right font-bold text-brand-800">${formatCurrency(doctorCommissionForOrder(lab, o))}</td>
+                          </tr>
+                        `).join('') : `<tr><td colspan="6" class="py-3 text-center text-slate-400">No referrals recorded in this period.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div>
+                    <h4 class="font-bold uppercase text-[11px] text-brand-800 border-l-4 border-brand-600 pl-2 mb-2">Payout Vouchers Settled (${formatCurrency(paid)})</h4>
+                    <table class="w-full border-collapse">
+                      <thead>
+                        <tr class="bg-slate-100 border-b border-slate-300">
+                          <th class="py-1.5 px-2 text-left">Date</th>
+                          <th class="py-1.5 px-2 text-left">Voucher Note / Payment Mode</th>
+                          <th class="py-1.5 px-2 text-right">Amount Paid</th>
+                        </tr>
+                      </thead>
+                      <tbody class="divide-y divide-slate-100">
+                        ${docSettlements.length ? docSettlements.map(s => `
+                          <tr>
+                            <td class="py-1.5 px-2">${s.settledAt ? formatDateTime(s.settledAt) : escapeHtml(s.date || '')}</td>
+                            <td class="py-1.5 px-2">${escapeHtml(s.note || 'Commission Settlement Voucher')}</td>
+                            <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${formatCurrency(s.amount)}</td>
+                          </tr>
+                        `).join('') : `<tr><td colspan="3" class="py-3 text-center text-slate-400">No payout vouchers recorded in this period.</td></tr>`}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="pt-8 flex justify-between text-[11px]">
+                    <div class="border-t border-slate-400 pt-1 w-44 text-center">Lab Accounts / Admin Signatory</div>
+                    <div class="border-t border-slate-400 pt-1 w-44 text-center">Doctor Acknowledgement</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
         if (ui.modal.type === 'edit-footnote') {
           const t = lab.tests.find(x => x.id === ui.modal.testId);
           if (!t) return '';
@@ -4066,6 +5678,66 @@
                     <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Save Clinical Footnote</button>
                   </div>
                 </form>
+              </div>
+            </div>
+          `;
+        }
+        if (ui.modal.type === 'qc-print') {
+          const logs = (lab.qcLogs || []).filter(l => ui.qcAnalyzerFilter === 'ALL' || l.analyzer === ui.qcAnalyzerFilter);
+          return `
+            <div id="print-modal-backdrop" class="fixed inset-0 z-50 bg-slate-900/60 flex items-start justify-center p-4 overflow-y-auto">
+              <div id="print-modal-card" class="bg-white rounded-2xl shadow-xl max-w-4xl w-full p-6 my-4">
+                <div class="no-print flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+                  <span class="font-bold text-slate-900">NABL Daily Internal Quality Control (IQC) Sheet</span>
+                  <div class="flex gap-2">
+                    <button onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">Print / Save PDF</button>
+                    <button id="btn-close-modal" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs">Close</button>
+                  </div>
+                </div>
+                <div class="print-a4 text-xs text-slate-900 space-y-4">
+                  <div class="flex justify-between items-start border-b-2 border-slate-900 pb-3">
+                    <div>
+                      <div class="text-lg font-extrabold text-brand-800">${escapeHtml(lab.settings.labName)}</div>
+                      <div class="text-slate-600">${escapeHtml(lab.settings.address)} • Reg: ${escapeHtml(lab.settings.regNo)}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-bold uppercase text-sm">Daily IQC &amp; Westgard Log</div>
+                      <div class="text-slate-600">Filter: <b>${escapeHtml(ui.qcAnalyzerFilter === 'ALL' ? 'All Analyzers' : ui.qcAnalyzerFilter)}</b></div>
+                    </div>
+                  </div>
+                  ${logs.length ? buildLeveyJenningsSvg(logs.slice().reverse()) : ''}
+                  <table class="w-full border-collapse">
+                    <thead>
+                      <tr class="bg-slate-100 border-b border-slate-300">
+                        <th class="py-1.5 px-2 text-left">Date</th>
+                        <th class="py-1.5 px-2 text-left">Analyzer</th>
+                        <th class="py-1.5 px-2 text-left">Analyte &amp; Level</th>
+                        <th class="py-1.5 px-2 text-right">Observed</th>
+                        <th class="py-1.5 px-2 text-right">Mean ± SD</th>
+                        <th class="py-1.5 px-2 text-right">Z-Score</th>
+                        <th class="py-1.5 px-2 text-left">Westgard</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${logs.map(l => {
+                        const ev = evaluateWestgardWeb(l);
+                        return `<tr>
+                          <td class="py-1.5 px-2">${escapeHtml(l.date)}</td>
+                          <td class="py-1.5 px-2">${escapeHtml(l.analyzer)}</td>
+                          <td class="py-1.5 px-2">${escapeHtml(l.analyte)} (${escapeHtml(l.level || 'L1')})</td>
+                          <td class="py-1.5 px-2 text-right font-bold">${escapeHtml(l.observed)}</td>
+                          <td class="py-1.5 px-2 text-right">${escapeHtml(l.mean)} ± ${escapeHtml(l.sd)}</td>
+                          <td class="py-1.5 px-2 text-right font-mono">${ev.z >= 0 ? '+' : ''}${ev.z.toFixed(2)}</td>
+                          <td class="py-1.5 px-2 font-bold">${ev.status} (${ev.rule})</td>
+                        </tr>`;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                  <div class="pt-6 flex justify-between text-[11px] border-t border-slate-300">
+                    <div>QC Technologist: ${escapeHtml(lab.settings.technicianName)}</div>
+                    <div>Reviewed By: ${escapeHtml(lab.settings.pathologistName)}</div>
+                  </div>
+                </div>
               </div>
             </div>
           `;
@@ -4132,6 +5804,12 @@
             if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
           });
         }
+        document.querySelectorAll('[data-dash-filter]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.dashFilter = btn.getAttribute('data-dash-filter') || 'ALL';
+            render();
+          });
+        });
 
         // Dashboard & Queue actions
         document.querySelectorAll('[data-collect]').forEach(btn => {
@@ -4255,6 +5933,12 @@
             if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
           });
         }
+        document.querySelectorAll('[data-reg-cat]').forEach(b => {
+          b.addEventListener('click', () => {
+            ui.reg.testCategory = b.getAttribute('data-reg-cat') || 'ALL';
+            render();
+          });
+        });
 
         document.querySelectorAll('[data-col-type]').forEach(b => {
           b.addEventListener('click', () => { ui.reg.collectionType = b.getAttribute('data-col-type'); render(); });
@@ -4282,6 +5966,43 @@
             activeLab().doctors.push(doc);
             ui.reg.doctorId = doc.id;
             saveState();
+            render();
+          });
+        }
+
+        const btnToggleCampMode = document.getElementById('btn-toggle-camp-mode');
+        if (btnToggleCampMode) {
+          btnToggleCampMode.addEventListener('click', () => {
+            ui.reg.campMode = !ui.reg.campMode;
+            if (ui.reg.campMode) {
+              ui.reg.branch = `Camp: ${(ui.reg.campName || 'Health Camp').trim() || 'Health Camp'}`;
+            } else {
+              ui.reg.branch = activeLab().settings.branches[0] || 'Main Center';
+              ui.reg.freeCamp = false;
+            }
+            render();
+          });
+        }
+        const inpCampName = document.getElementById('reg-camp-name');
+        if (inpCampName) {
+          inpCampName.addEventListener('input', e => {
+            ui.reg.campName = e.target.value;
+            ui.reg.branch = `Camp: ${e.target.value.trim() || 'Health Camp'}`;
+          });
+        }
+        const btnToggleFreeCamp = document.getElementById('btn-toggle-free-camp');
+        if (btnToggleFreeCamp) {
+          btnToggleFreeCamp.addEventListener('click', () => {
+            ui.reg.freeCamp = !ui.reg.freeCamp;
+            if (ui.reg.freeCamp) {
+              ui.reg.discountType = 'percent';
+              ui.reg.discountValue = 100;
+              ui.reg.amountPaid = '';
+            } else {
+              ui.reg.discountType = 'flat';
+              ui.reg.discountValue = 0;
+              ui.reg.amountPaid = '';
+            }
             render();
           });
         }
@@ -4469,6 +6190,12 @@
         }
 
         // Doctors
+        document.querySelectorAll('[data-doc-period]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.docPeriod = btn.getAttribute('data-doc-period') || 'this_month';
+            render();
+          });
+        });
         const formAddDoc = document.getElementById('form-add-doc');
         if (formAddDoc) {
           formAddDoc.addEventListener('submit', e => {
@@ -4479,6 +6206,7 @@
               name: String(fd.get('name')).trim(),
               degree: String(fd.get('degree') || '').trim(),
               clinic: String(fd.get('clinic') || '').trim(),
+              phone: String(fd.get('phone') || '').replace(/\D/g, '').slice(0, 10),
               commissionType: String(fd.get('commissionType') || 'percent'),
               commissionValue: Number(fd.get('commissionValue') || 0)
             });
@@ -4486,18 +6214,40 @@
             render();
           });
         }
-        document.querySelectorAll('[data-settle-doc]').forEach(btn => {
+        document.querySelectorAll('[data-open-settle-doc]').forEach(btn => {
           btn.addEventListener('click', () => {
-            activeLab().settlements.push({
-              id: uid('set'),
-              doctorId: btn.getAttribute('data-settle-doc'),
-              amount: Number(btn.getAttribute('data-settle-amt') || 0),
-              date: todayIso()
-            });
-            saveState();
+            ui.modal = { type: 'doctor-settle', doctorId: btn.getAttribute('data-open-settle-doc') };
             render();
           });
         });
+        document.querySelectorAll('[data-print-doc-stmt]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.modal = { type: 'doctor-statement', doctorId: btn.getAttribute('data-print-doc-stmt') };
+            render();
+          });
+        });
+        const formDocSettle = document.getElementById('form-doctor-settle');
+        if (formDocSettle) {
+          formDocSettle.addEventListener('submit', e => {
+            e.preventDefault();
+            const fd = new FormData(formDocSettle);
+            const amt = Number(fd.get('amount') || 0);
+            if (amt <= 0) return;
+            const mode = String(fd.get('mode') || 'UPI');
+            const note = String(fd.get('note') || 'Commission settlement').trim();
+            activeLab().settlements.push({
+              id: uid('set'),
+              doctorId: formDocSettle.getAttribute('data-doctor-id'),
+              amount: amt,
+              note: `[${mode}] ${note}`,
+              settledAt: Date.now(),
+              date: todayIso()
+            });
+            ui.modal = null;
+            saveState();
+            render();
+          });
+        }
         document.querySelectorAll('[data-del-doc]').forEach(btn => {
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-del-doc');
@@ -4522,6 +6272,189 @@
             render();
           });
         });
+        const btnBuildPkgModal = document.getElementById('btn-build-pkg-modal');
+        if (btnBuildPkgModal) {
+          btnBuildPkgModal.addEventListener('click', () => {
+            ui.pkgDraft = { code: 'PKG_WELLNESS', name: '', price: '999', selectedIds: [] };
+            ui.modal = { type: 'package-builder', testId: null };
+            render();
+          });
+        }
+        document.querySelectorAll('[data-edit-pkg]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const pkg = activeLab().tests.find(x => x.id === btn.getAttribute('data-edit-pkg'));
+            if (!pkg) return;
+            ui.pkgDraft = {
+              code: pkg.code,
+              name: pkg.name,
+              price: String(pkg.price || 0),
+              selectedIds: (pkg.includedTests || pkg.includedTestIds || []).slice()
+            };
+            ui.modal = { type: 'package-builder', testId: pkg.id };
+            render();
+          });
+        });
+        // Ops Catalog filters & sync
+        const opsTestSearch = document.getElementById('ops-test-search');
+        if (opsTestSearch) {
+          opsTestSearch.addEventListener('input', e => {
+            ui.opsSearch = e.target.value;
+            render();
+            const el = document.getElementById('ops-test-search');
+            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          });
+        }
+        document.querySelectorAll('[data-ops-cat]').forEach(b => {
+          b.addEventListener('click', () => {
+            ui.opsCategory = b.getAttribute('data-ops-cat') || 'ALL';
+            render();
+          });
+        });
+        const btnSyncCatalog = document.getElementById('btn-sync-catalog');
+        if (btnSyncCatalog) {
+          btnSyncCatalog.addEventListener('click', () => {
+            const lab = activeLab();
+            const added = mergeMissingCatalogTestsWeb(lab);
+            saveState();
+            render();
+            alert(added > 0 ? `Synced ${added} missing pathology test(s) & packages!` : 'All 55+ standard pathology tests & packages are already up to date.');
+          });
+        }
+
+        // Daily IQC bindings
+        document.querySelectorAll('[data-qc-analyzer]').forEach(b => {
+          b.addEventListener('click', () => {
+            ui.qcAnalyzerFilter = b.getAttribute('data-qc-analyzer') || 'ALL';
+            render();
+          });
+        });
+        const formAddQc = document.getElementById('form-add-qc');
+        if (formAddQc) {
+          formAddQc.addEventListener('submit', e => {
+            e.preventDefault();
+            const fd = new FormData(formAddQc);
+            const lab = activeLab();
+            lab.qcLogs = Array.isArray(lab.qcLogs) ? lab.qcLogs : [];
+            lab.qcLogs.push({
+              id: uid('qc'),
+              date: todayIso(),
+              analyzer: String(fd.get('analyzer') || 'Analyzer').trim(),
+              analyte: String(fd.get('analyte') || 'Parameter').trim(),
+              level: String(fd.get('level') || 'Level 1 Normal'),
+              observed: Number(fd.get('observed') || 0),
+              mean: Number(fd.get('mean') || 0),
+              sd: Math.max(0.0001, Number(fd.get('sd') || 1)),
+              lot: String(fd.get('lot') || '').trim(),
+              operator: String(fd.get('operator') || 'QC Tech').trim(),
+              createdAt: Date.now()
+            });
+            saveState();
+            render();
+          });
+        }
+        document.querySelectorAll('[data-del-qc]').forEach(b => {
+          b.addEventListener('click', () => {
+            const id = b.getAttribute('data-del-qc');
+            const lab = activeLab();
+            lab.qcLogs = (lab.qcLogs || []).filter(x => x.id !== id);
+            saveState();
+            render();
+          });
+        });
+        const btnPrintQc = document.getElementById('btn-print-qc');
+        if (btnPrintQc) {
+          btnPrintQc.addEventListener('click', () => { ui.modal = { type: 'qc-print' }; render(); });
+        }
+
+        document.querySelectorAll('[data-pkg-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const kind = btn.getAttribute('data-pkg-preset');
+            const defs = {
+              fever: { code: 'PKG_FEVER', name: 'Comprehensive Fever Panel', kw: ['cbc', 'widal', 'dengue', 'malaria', 'urine'], disc: 0.20 },
+              diabetes: { code: 'PKG_DIAB', name: 'Diabetes Care Profile', kw: ['fbs', 'sugar', 'hba1c', 'lipid', 'kft', 'urine'], disc: 0.25 },
+              fullbody: { code: 'PKG_FULL', name: 'Full Body Wellness Checkup', kw: ['cbc', 'lft', 'kft', 'lipid', 'tft', 'fbs', 'hba1c', 'urine'], disc: 0.30 },
+              anc: { code: 'PKG_ANC', name: 'Antenatal (ANC) Profile', kw: ['cbc', 'bs', 'fbs', 'tft', 'urine', 'hbsag', 'hiv', 'vdrl'], disc: 0.20 },
+              cardiac: { code: 'PKG_CARDIAC', name: 'Cardiac Risk & Heart Panel', kw: ['lipid', 'cardiac', 'crp', 'hba1c', 'kft', 'ntprobnp'], disc: 0.25 },
+              anemia: { code: 'PKG_ANEMIA', name: 'Complete Anemia Evaluation', kw: ['cbc', 'iron', 'ferritin', 'b12', 'folate', 'retic'], disc: 0.25 }
+            };
+            const p = defs[kind];
+            if (!p) return;
+            const indiv = activeLab().tests.filter(t => !t.isPackage);
+            const matched = indiv.filter(t => {
+              const hay = `${t.code} ${t.name}`.toLowerCase();
+              return p.kw.some(k => hay.includes(k));
+            });
+            const sum = matched.reduce((s, t) => s + Number(t.price || 0), 0);
+            const price = sum > 0 ? Math.max(100, Math.floor((sum * (1 - p.disc)) / 50) * 50) : 599;
+            ui.pkgDraft = { code: p.code, name: p.name, price: String(price), selectedIds: matched.map(t => t.id) };
+            render();
+          });
+        });
+        const pkgCodeInp = document.getElementById('pkg-code-input');
+        if (pkgCodeInp) pkgCodeInp.addEventListener('input', e => { if (ui.pkgDraft) ui.pkgDraft.code = e.target.value.toUpperCase(); });
+        const pkgNameInp = document.getElementById('pkg-name-input');
+        if (pkgNameInp) pkgNameInp.addEventListener('input', e => { if (ui.pkgDraft) ui.pkgDraft.name = e.target.value; });
+        const pkgPriceInp = document.getElementById('pkg-price-input');
+        if (pkgPriceInp) pkgPriceInp.addEventListener('input', e => { if (ui.pkgDraft) ui.pkgDraft.price = e.target.value; });
+        document.querySelectorAll('[data-pkg-toggle-test]').forEach(lbl => {
+          lbl.addEventListener('click', e => {
+            e.preventDefault();
+            if (!ui.pkgDraft) return;
+            const tid = lbl.getAttribute('data-pkg-toggle-test');
+            const idx = ui.pkgDraft.selectedIds.indexOf(tid);
+            if (idx >= 0) ui.pkgDraft.selectedIds.splice(idx, 1);
+            else ui.pkgDraft.selectedIds.push(tid);
+            render();
+          });
+        });
+        const btnSavePkg = document.getElementById('btn-save-package');
+        if (btnSavePkg) {
+          btnSavePkg.addEventListener('click', () => {
+            const lab = activeLab();
+            const draft = ui.pkgDraft || {};
+            const code = String(draft.code || '').trim().toUpperCase();
+            const name = String(draft.name || '').trim();
+            const price = Math.max(0, Number(draft.price || 0));
+            const selectedIds = Array.isArray(draft.selectedIds) ? draft.selectedIds.slice() : [];
+            if (!code || !name || !selectedIds.length) {
+              alert('Please enter Package Code, Name, and select at least 1 test.');
+              return;
+            }
+            const tubes = Array.from(new Set(selectedIds.flatMap(cid => {
+              const t = lab.tests.find(x => x.id === cid);
+              return t ? String(t.tube || 'Serum/Plain').split('+').map(s => s.trim()) : [];
+            })));
+            const editId = btnSavePkg.getAttribute('data-pkg-edit-id');
+            if (editId) {
+              const existing = lab.tests.find(x => x.id === editId);
+              if (existing) {
+                existing.code = code;
+                existing.name = name;
+                existing.price = price;
+                existing.tube = tubes.join(' + ') || 'Serum/Plain';
+                existing.isPackage = true;
+                existing.includedTests = selectedIds;
+              }
+            } else {
+              lab.tests.unshift({
+                id: uid('pkg'),
+                code,
+                name,
+                category: 'Health Package',
+                price,
+                tube: tubes.join(' + ') || 'Serum/Plain',
+                isPackage: true,
+                includedTests: selectedIds,
+                params: []
+              });
+            }
+            ui.pkgDraft = null;
+            ui.modal = null;
+            saveState();
+            render();
+          });
+        }
+
         const btnAddTestModal = document.getElementById('btn-add-test-modal');
         if (btnAddTestModal) {
           btnAddTestModal.addEventListener('click', () => {
@@ -4731,6 +6664,10 @@
           saveState();
           render();
         });
+        const toggleDraftWm = document.getElementById('toggle-draft-watermark');
+        if (toggleDraftWm) toggleDraftWm.addEventListener('change', e => { ui.draftWatermark = e.target.checked; render(); });
+        const selRepTheme = document.getElementById('select-report-theme');
+        if (selRepTheme) selRepTheme.addEventListener('change', e => { ui.reportTheme = e.target.value || 'teal'; render(); });
         document.querySelectorAll('[data-edit-footnote]').forEach(btn => {
           btn.addEventListener('click', () => {
             ui.modal = { type: 'edit-footnote', testId: btn.getAttribute('data-edit-footnote') };
@@ -5345,12 +7282,22 @@
         ui.reg.mobile = '';
         ui.reg.name = '';
         ui.reg.age = '';
-        ui.reg.selectedTests = [];
-        ui.reg.discountValue = 0;
-        ui.reg.amountPaid = '';
-        ui.modal = { type: 'receipt', orderId: order.id };
-        ui.tab = 'dashboard';
-        render();
+        if (ui.reg.campMode) {
+          ui.reg.campCount += 1;
+          ui.reg.campTotalBilled += Number(order.netPayable || 0);
+          ui.reg.lastCampSaved = `${fullPatientName(order)} (${order.sampleId})`;
+          if (!ui.reg.freeCamp) ui.reg.amountPaid = '';
+          render();
+          const m = document.getElementById('reg-mobile');
+          if (m) m.focus();
+        } else {
+          ui.reg.selectedTests = [];
+          ui.reg.discountValue = 0;
+          ui.reg.amountPaid = '';
+          ui.modal = { type: 'receipt', orderId: order.id };
+          ui.tab = 'dashboard';
+          render();
+        }
       }
 
       // Clinical Lab Desktop Keyboard Shortcuts (F2, F3, F4, Esc)
