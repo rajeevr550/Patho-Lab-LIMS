@@ -2674,6 +2674,57 @@
         `;
       }
 
+      function renderCriticalBannerHtml(lab, order) {
+        const crits = collectOrderCriticalFindings(lab, order);
+        if (!crits.length) return '';
+        return `
+          <div class="rounded-xl border-2 border-red-600 bg-red-50 p-3.5 text-red-900 space-y-1">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-red-700">⚠ CRITICAL / PANIC VALUE ALERT (${crits.length})</div>
+            <div class="text-xs font-bold">${crits.map(c => `${escapeHtml(c.paramName)}: ${escapeHtml(c.value)} ${escapeHtml(c.unit)} [${c.level}]`).join(' • ')}</div>
+            <div class="text-[11px] text-red-700">Recheck analyzer reading and notify referring physician (${escapeHtml(order.doctorName)}) immediately.</div>
+          </div>
+        `;
+      }
+
+      function renderFlagCellHtml(crit, fl) {
+        if (crit) return `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">${crit}</span>`;
+        if (fl && fl.flag) return `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>`;
+        return '<span class="text-xs text-slate-400">N</span>';
+      }
+
+      function syncRegTotalsDom() {
+        const totals = computeRegistrationTotals();
+        const netEl = document.getElementById('reg-net-payable');
+        if (netEl) netEl.textContent = formatCurrency(totals.netPayable);
+        const balEl = document.getElementById('reg-balance-due');
+        if (balEl) {
+          balEl.textContent = formatCurrency(totals.balance);
+          balEl.className = `font-bold ${totals.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}`;
+        }
+        const paidEl = document.getElementById('reg-paid');
+        if (paidEl && ui.reg.amountPaid === '' && document.activeElement !== paidEl) {
+          paidEl.value = String(totals.netPayable);
+        }
+      }
+
+      function rerenderWithCaret(inputId, updateFn) {
+        const cur = document.getElementById(inputId);
+        const start = cur && typeof cur.selectionStart === 'number' ? cur.selectionStart : null;
+        const end = cur && typeof cur.selectionEnd === 'number' ? cur.selectionEnd : null;
+        updateFn(cur ? cur.value : '');
+        render();
+        const el = document.getElementById(inputId);
+        if (el) {
+          el.focus();
+          if (start !== null && end !== null && typeof el.setSelectionRange === 'function') {
+            try {
+              const maxLen = el.value.length;
+              el.setSelectionRange(Math.min(start, maxLen), Math.min(end, maxLen));
+            } catch (_) {}
+          }
+        }
+      }
+
       // --- Rendering ---
       function render() {
         const lab = activeLab();
@@ -3419,7 +3470,7 @@
                     <h2 class="font-bold text-slate-900">1. Patient Demographics & Accession</h2>
                     <p class="text-xs text-slate-500">Enter 10-digit mobile to auto-fill returning patient record</p>
                   </div>
-                  ${returningMatch ? `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Returning Patient Found</span>` : ''}
+                  <span id="reg-returning-badge">${returningMatch ? `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Returning Patient Found</span>` : ''}</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -3563,7 +3614,7 @@
                 </div>
                 <div class="flex justify-between text-base font-bold text-slate-900 border-t border-slate-200 pt-2">
                   <span>Net Payable</span>
-                  <span class="text-brand-700">${formatCurrency(totals.netPayable)}</span>
+                  <span id="reg-net-payable" class="text-brand-700">${formatCurrency(totals.netPayable)}</span>
                 </div>
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-slate-600">Amount Received</span>
@@ -3571,7 +3622,7 @@
                 </div>
                 <div class="flex justify-between">
                   <span class="text-slate-600">Balance Due</span>
-                  <span class="font-bold ${totals.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatCurrency(totals.balance)}</span>
+                  <span id="reg-balance-due" class="font-bold ${totals.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatCurrency(totals.balance)}</span>
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Payment Mode</label>
@@ -3714,17 +3765,7 @@
 
             <!-- Right Pane: Parameter Entry & Pathologist Sign-Off -->
             <div class="lg:col-span-8 space-y-4">
-              ${(() => {
-                const crits = collectOrderCriticalFindings(lab, order);
-                if (!crits.length) return '';
-                return `
-                  <div class="rounded-xl border-2 border-red-600 bg-red-50 p-3.5 text-red-900 space-y-1">
-                    <div class="text-xs font-extrabold uppercase tracking-wider text-red-700">⚠ CRITICAL / PANIC VALUE ALERT (${crits.length})</div>
-                    <div class="text-xs font-bold">${crits.map(c => `${escapeHtml(c.paramName)}: ${escapeHtml(c.value)} ${escapeHtml(c.unit)} [${c.level}]`).join(' • ')}</div>
-                    <div class="text-[11px] text-red-700">Recheck analyzer reading and notify referring physician (${escapeHtml(order.doctorName)}) immediately.</div>
-                  </div>
-                `;
-              })()}
+              <div id="res-critical-banner">${renderCriticalBannerHtml(lab, order)}</div>
               <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -3853,16 +3894,16 @@
                               const crit = evaluateCriticalWeb(p, val);
                               const delta = findPreviousParamDeltaWeb(lab, order, tid, p.key, val);
                               return `
-                                <tr class="${crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '')}">
+                                <tr data-res-row="${tid}:${p.key}" class="${crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '')}">
                                   <td class="px-4 py-2">
                                     <div class="font-medium text-slate-800">${escapeHtml(p.name)}</div>
-                                    ${delta ? `<div class="text-[11px] text-blue-700 font-semibold">Delta (${escapeHtml(delta.dateStr)}): Prev ${escapeHtml(delta.prevVal)}${escapeHtml(delta.diffStr)}</div>` : ''}
+                                    <div data-res-delta="${tid}:${p.key}" class="text-[11px] text-blue-700 font-semibold ${delta ? '' : 'hidden'}">${delta ? `Delta (${escapeHtml(delta.dateStr)}): Prev ${escapeHtml(delta.prevVal)}${escapeHtml(delta.diffStr)}` : ''}</div>
                                   </td>
                                   <td class="px-4 py-2">
                                     <input data-res-test="${tid}" data-res-key="${p.key}" data-is-auto="${p.auto ? '1' : '0'}" type="text" value="${escapeHtml(val)}" placeholder="${p.textNormal ? 'e.g. Negative' : 'Value'}" class="w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}" />
                                   </td>
-                                  <td class="px-4 py-2">
-                                    ${crit ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-600 text-white">${crit}</span>` : (fl.flag ? `<span class="px-2 py-0.5 rounded text-xs font-bold ${fl.flag === 'L' ? 'bg-blue-100 text-blue-700' : 'bg-red-100 text-red-700'}">${fl.flag}</span>` : '<span class="text-xs text-slate-400">N</span>')}
+                                  <td data-res-flag="${tid}:${p.key}" class="px-4 py-2">
+                                    ${renderFlagCellHtml(crit, fl)}
                                   </td>
                                   <td class="px-4 py-2 text-xs text-slate-600">${escapeHtml(p.unit)}</td>
                                   <td class="px-4 py-2 text-slate-600 font-mono text-xs">${escapeHtml(formatRefRange(p, order.gender))}</td>
@@ -5797,11 +5838,8 @@
 
         const dashSearch = document.getElementById('dash-search');
         if (dashSearch) {
-          dashSearch.addEventListener('input', (e) => {
-            ui.search = e.target.value;
-            render();
-            const el = document.getElementById('dash-search');
-            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          dashSearch.addEventListener('input', () => {
+            rerenderWithCaret('dash-search', (v) => { ui.search = v; });
           });
         }
         document.querySelectorAll('[data-dash-filter]').forEach(btn => {
@@ -5891,21 +5929,32 @@
         };
         bindInput('reg-mobile', 'mobile', (val) => {
           const digits = val.replace(/\D/g, '');
-          if (digits.length === 10) {
-            const match = activeLab().patients.find(p => p.mobile === digits);
-            if (match) {
-              ui.reg.title = match.title || (match.gender === 'Female' ? 'Mrs.' : 'Mr.');
-              ui.reg.name = match.name;
-              ui.reg.age = String(match.age);
-              ui.reg.gender = match.gender;
-              render();
-            }
+          const match = digits.length === 10 ? activeLab().patients.find(p => p.mobile === digits) : null;
+          const badge = document.getElementById('reg-returning-badge');
+          if (badge) {
+            badge.innerHTML = match
+              ? '<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">Returning Patient Found</span>'
+              : '';
+          }
+          if (match) {
+            ui.reg.title = match.title || (match.gender === 'Female' ? 'Mrs.' : 'Mr.');
+            ui.reg.name = match.name;
+            ui.reg.age = String(match.age);
+            ui.reg.gender = match.gender;
+            const tEl = document.getElementById('reg-title');
+            const nEl = document.getElementById('reg-name');
+            const aEl = document.getElementById('reg-age');
+            const gEl = document.getElementById('reg-gender');
+            if (tEl) tEl.value = ui.reg.title;
+            if (nEl) nEl.value = ui.reg.name;
+            if (aEl) aEl.value = ui.reg.age;
+            if (gEl) gEl.value = ui.reg.gender;
           }
         });
         bindInput('reg-name', 'name');
         bindInput('reg-age', 'age');
-        bindInput('reg-discount', 'discountValue', () => render());
-        bindInput('reg-paid', 'amountPaid', () => render());
+        bindInput('reg-discount', 'discountValue', () => syncRegTotalsDom());
+        bindInput('reg-paid', 'amountPaid', () => syncRegTotalsDom());
 
         const regTitle = document.getElementById('reg-title');
         if (regTitle) {
@@ -5926,11 +5975,8 @@
 
         const regTestSearch = document.getElementById('reg-test-search');
         if (regTestSearch) {
-          regTestSearch.addEventListener('input', e => {
-            ui.reg.testSearch = e.target.value;
-            render();
-            const el = document.getElementById('reg-test-search');
-            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          regTestSearch.addEventListener('input', () => {
+            rerenderWithCaret('reg-test-search', (v) => { ui.reg.testSearch = v; });
           });
         }
         document.querySelectorAll('[data-reg-cat]').forEach(b => {
@@ -6074,11 +6120,8 @@
         // Result Entry Workbench
         const resWlSearch = document.getElementById('res-worklist-search');
         if (resWlSearch) {
-          resWlSearch.addEventListener('input', e => {
-            ui.resultSearch = e.target.value;
-            render();
-            const el = document.getElementById('res-worklist-search');
-            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          resWlSearch.addEventListener('input', () => {
+            rerenderWithCaret('res-worklist-search', (v) => { ui.resultSearch = v; });
           });
         }
         document.querySelectorAll('[data-select-res-order]').forEach(btn => {
@@ -6151,10 +6194,41 @@
               order.results[tid].values = runAutoCalculations(test.code, order.results[tid].values, ui.resultOverrides[tid]);
             }
             saveState();
-            if (!isMultiline) {
-              render();
-              const refocus = document.querySelector(`[data-res-test="${tid}"][data-res-key="${key}"]`);
-              if (refocus) { refocus.focus(); }
+            if (!isMultiline && test) {
+              const vals = order.results[tid].values || {};
+              (test.params || []).forEach(p => {
+                const val = vals[p.key] !== undefined ? String(vals[p.key]) : '';
+                const el = document.querySelector(`[data-res-test="${tid}"][data-res-key="${p.key}"]`);
+                if (el && el !== inp && el.value !== val) {
+                  el.value = val;
+                }
+                const fl = evaluateFlag(p, val, order.gender);
+                const crit = evaluateCriticalWeb(p, val);
+                if (el) {
+                  el.className = `w-36 border border-slate-300 rounded-lg px-2.5 py-1 text-sm bg-white ${fl.cls}`;
+                }
+                const rowEl = document.querySelector(`[data-res-row="${tid}:${p.key}"]`);
+                if (rowEl) {
+                  rowEl.className = crit ? 'bg-red-100/70' : (fl.flag ? 'bg-rose-50/50' : '');
+                }
+                const flagEl = document.querySelector(`[data-res-flag="${tid}:${p.key}"]`);
+                if (flagEl) {
+                  flagEl.innerHTML = renderFlagCellHtml(crit, fl);
+                }
+                const deltaEl = document.querySelector(`[data-res-delta="${tid}:${p.key}"]`);
+                if (deltaEl) {
+                  const delta = findPreviousParamDeltaWeb(lab, order, tid, p.key, val);
+                  if (delta) {
+                    deltaEl.textContent = `Delta (${delta.dateStr}): Prev ${delta.prevVal}${delta.diffStr}`;
+                    deltaEl.classList.remove('hidden');
+                  } else {
+                    deltaEl.textContent = '';
+                    deltaEl.classList.add('hidden');
+                  }
+                }
+              });
+              const critBanner = document.getElementById('res-critical-banner');
+              if (critBanner) critBanner.innerHTML = renderCriticalBannerHtml(lab, order);
             }
           });
         });
@@ -6297,11 +6371,8 @@
         // Ops Catalog filters & sync
         const opsTestSearch = document.getElementById('ops-test-search');
         if (opsTestSearch) {
-          opsTestSearch.addEventListener('input', e => {
-            ui.opsSearch = e.target.value;
-            render();
-            const el = document.getElementById('ops-test-search');
-            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          opsTestSearch.addEventListener('input', () => {
+            rerenderWithCaret('ops-test-search', (v) => { ui.opsSearch = v; });
           });
         }
         document.querySelectorAll('[data-ops-cat]').forEach(b => {
@@ -6763,11 +6834,8 @@
         });
         const adminSearch = document.getElementById('admin-search');
         if (adminSearch) {
-          adminSearch.addEventListener('input', e => {
-            ui.adminSearch = e.target.value;
-            render();
-            const el = document.getElementById('admin-search');
-            if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          adminSearch.addEventListener('input', () => {
+            rerenderWithCaret('admin-search', (v) => { ui.adminSearch = v; });
           });
         }
         document.querySelectorAll('[data-admin-feature]').forEach(chk => {
@@ -7101,11 +7169,7 @@
         const patSearch = document.getElementById('patient-dir-search');
         if (patSearch) {
           patSearch.addEventListener('input', () => {
-            const pos = patSearch.selectionStart;
-            ui.patientSearch = patSearch.value;
-            render();
-            const el = document.getElementById('patient-dir-search');
-            if (el) { el.focus(); el.setSelectionRange(pos, pos); }
+            rerenderWithCaret('patient-dir-search', (v) => { ui.patientSearch = v; });
           });
         }
 
